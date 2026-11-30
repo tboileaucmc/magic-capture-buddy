@@ -33,9 +33,9 @@ function InvitationsPage() {
         <div><Button asChild variant="ghost" className="mb-3"><Link to="/planning"><ArrowLeft /> Planning</Link></Button><h1 className="flex items-center gap-3 text-2xl font-semibold"><Mail className="text-primary" /> Invitations envoyées</h1></div>
         <Button variant="outline" size="icon" aria-label="Actualiser les invitations" title="Actualiser" disabled={isFetching} onClick={() => void refetch()}><RefreshCw /></Button>
       </header>
-      <p className="my-5 text-sm text-muted-foreground">L’envoi accepté par Google ne confirme pas la réception du courriel. Ce journal couvre les nouveaux envois à partir de sa mise en service.</p>
+      <p className="my-5 text-sm text-muted-foreground">L’envoi accepté par l’agenda ne confirme pas la réception du courriel. Ce journal couvre les nouveaux envois à partir de sa mise en service.</p>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Select value={status} onValueChange={(value: Status) => void navigate({ search: { page: 0, status: value } })}><SelectTrigger className="w-64" aria-label="Filtrer les invitations"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tous les statuts</SelectItem><SelectItem value="sent">Envoi accepté par Google</SelectItem><SelectItem value="failed">Échec de l’envoi</SelectItem><SelectItem value="pending">Résultat non confirmé</SelectItem></SelectContent></Select>
+        <Select value={status} onValueChange={(value: Status) => void navigate({ search: { page: 0, status: value } })}><SelectTrigger className="w-64" aria-label="Filtrer les invitations"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tous les statuts</SelectItem><SelectItem value="sent">Envoi accepté par l’agenda</SelectItem><SelectItem value="failed">Échec de l’envoi</SelectItem><SelectItem value="pending">Résultat non confirmé</SelectItem></SelectContent></Select>
         <span className="text-sm text-muted-foreground">{data.count} invitation{data.count > 1 ? "s" : ""}</span>
       </div>
       <div className="overflow-x-auto border-y">

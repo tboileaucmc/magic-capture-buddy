@@ -15,9 +15,6 @@ export function isoWeek(date: Date): number {
 
 /** Génère le PDF des 2 semaines à venir et l'envoie depuis planning.cinemeccanica@gmail.com (destinataires en copie cachée). */
 export async function sendPlanningMail(data: PlanningData, recipients: string[]) {
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  const mailKey = process.env.GOOGLE_MAIL_API_KEY;
-  if (!lovableKey || !mailKey) throw new Error("Gmail non connecté");
   if (recipients.length === 0) throw new Error("La liste de diffusion est vide");
   const start = nextMonday();
   const label = periodLabel(start);
@@ -27,9 +24,18 @@ export async function sendPlanningMail(data: PlanningData, recipients: string[])
     const n = isoWeek(d);
     return { name: `Planning_S${String(n).padStart(2, "0")}_${d.getFullYear()}.pdf`, pdf: buildPlanningPdf(data, d, 7) };
   });
-  const boundary = "planning" + Date.now();
   const subject = `📅 Planning techniciens — ${label}`;
   const html = `<p>Bonjour à tous 👋</p><p>Vous trouverez en pièce jointe les plannings des techniciens (un PDF par semaine) pour la période <b>${label}</b>.</p><p>Bonne semaine !<br><i>— L'équipe Planning Cinemeccanica</i></p>`;
+  const { activeOutlookHeaders, sendOutlookMail } = await import("./microsoft-calendar.server");
+  const outlook = await activeOutlookHeaders();
+  if (outlook) {
+    await sendOutlookMail(outlook, subject, html, recipients, weeks.map((w) => ({ name: w.name, base64: w.pdf })));
+    return { count: recipients.length, label };
+  }
+  const lovableKey = process.env.LOVABLE_API_KEY;
+  const mailKey = process.env.GOOGLE_MAIL_API_KEY;
+  if (!lovableKey || !mailKey) throw new Error("Gmail non connecté");
+  const boundary = "planning" + Date.now();
   const raw = [
     `From: ${header("Planning Cinemeccanica")} <planning.cinemeccanica@gmail.com>`,
     `To: planning.cinemeccanica@gmail.com`,

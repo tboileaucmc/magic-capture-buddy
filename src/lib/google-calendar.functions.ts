@@ -72,6 +72,15 @@ export async function uploadToDrive(f: { name: string; type: string; dataUrl: st
   return { fileUrl: file.webViewLink, title: f.name, mimeType: file.mimeType };
 }
 
+/** True when the mission already lives in Google Calendar (sent before the Microsoft switch). */
+async function legacyGoogleEvent(missionId: string, lovableKey: string, calKey: string) {
+  const { missionEventId } = await import("./calendar-cancellation.server");
+  const res = await fetch(`${GATEWAY_URL}/calendars/primary/events/${missionEventId(missionId)}?fields=status`, { headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": calKey } });
+  if (res.status === 404 || res.status === 410) return false;
+  if (!res.ok) throw Object.assign(new Error(`Agenda Google [${res.status}]`), { status: res.status });
+  return ((await res.json()) as { status?: string }).status !== "cancelled";
+}
+
 /** Identifiant Google stable dérivé de l'id de mission (caractères 0-9a-f autorisés). */
 export const cancelMissionInCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -83,9 +92,23 @@ export const cancelMissionInCalendar = createServerFn({ method: "POST" })
       const { assertCalendarOccurrence } = await import("./calendar-occurrence-validation.server");
       await assertCalendarOccurrence(context.supabase, context.userId, data.id, data.occurrence);
     }
+    const { activeOutlookHeaders, findOutlookEvent, findOutlookOccurrence, cancelOutlookEvent } = await import("./microsoft-calendar.server");
+    const outlook = await activeOutlookHeaders();
+    if (outlook) {
+      const master = await findOutlookEvent(data.occurrence?.seriesId ?? data.id, outlook);
+      if (master) {
+        const target = data.occurrence ? await findOutlookOccurrence(master, data.occurrence.dateISO, data.occurrence.startTime, outlook) : master;
+        await cancelOutlookEvent(target, outlook);
+        return { ok: true };
+      }
+    }
     const lovableKey = process.env.LOVABLE_API_KEY;
     const calendarKey = process.env.GOOGLE_CALENDAR_API_KEY;
-    if (!lovableKey || !calendarKey) throw new Error("Agenda Google non connecté : la mission est conservée");
+    if (!lovableKey || !calendarKey) {
+      if (outlook) return { ok: true };
+      throw new Error("Agenda non connecté : la mission est conservée");
+    }
+    // Missions sent before the Microsoft switch stay managed by Google.
     const { cancelCalendarMission } = await import("./calendar-cancellation.server");
     const { calendarOccurrenceId } = await import("./calendar-occurrence.server");
     const instanceId = data.occurrence ? await calendarOccurrenceId(data.occurrence, { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": calendarKey }) : undefined;
@@ -111,7 +134,30 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
     let providerAccepted = false;
     let providerStatus: number | undefined;
     try {
-    if (!lovableKey || !calKey) throw new Error("Agenda Google non connecté");
+    const ms = await import("./microsoft-calendar.server");
+    const outlook = await ms.activeOutlookHeaders();
+    if (outlook) {
+      const master = await ms.findOutlookEvent(data.occurrence?.seriesId ?? data.id, outlook);
+      const legacy = !master && lovableKey && calKey ? await legacyGoogleEvent(data.occurrence?.seriesId ?? data.id, lovableKey, calKey) : false;
+      if (!legacy) {
+        const target = master && data.occurrence ? await ms.findOutlookOccurrence(master, data.occurrence.dateISO, data.occurrence.startTime, outlook) : master;
+        if (!target && data.occurrence) throw new Error("Réunion introuvable dans l’agenda Microsoft : modification non enregistrée");
+        const driveKey = process.env.GOOGLE_DRIVE_API_KEY;
+        const links = [];
+        if (driveKey && lovableKey) for (const f of data.attachments) links.push(await uploadToDrive(f, lovableKey, driveKey));
+        let ev;
+        try {
+          ev = await ms.upsertOutlookEvent(data, target, links, outlook, Boolean(data.occurrence));
+        } catch (e) {
+          providerStatus = (e as { status?: number }).status;
+          throw e;
+        }
+        providerAccepted = true;
+        await finishInvitationAudit(auditId, "sent", ev.id);
+        return { ok: true as const, meetUrl: data.meet ? ev.joinUrl : undefined };
+      }
+    }
+    if (!lovableKey || !calKey) throw new Error("Agenda non connecté");
     const headers = {
       Authorization: `Bearer ${lovableKey}`,
       "X-Connection-Api-Key": calKey,
@@ -159,7 +205,7 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
     const ev = (await res.json()) as { hangoutLink?: string };
     return { ok: true as const, meetUrl: data.meet ? ev.hangoutLink : undefined };
     } catch (error) {
-      if (!providerAccepted) await finishInvitationAudit(auditId, "failed", undefined, providerStatus ? `Google Calendar a refusé l’envoi (HTTP ${providerStatus}).` : "Envoi interrompu avant confirmation Google.");
+      if (!providerAccepted) await finishInvitationAudit(auditId, "failed", undefined, providerStatus ? `L’agenda a refusé l’envoi (HTTP ${providerStatus}).` : "Envoi interrompu avant confirmation de l’agenda.");
       if (!providerAccepted && (providerStatus === 403 || (error instanceof Error && /^Drive \[403\]:/.test(error.message)))) {
         return { ok: false as const, status: 403 as const, error: error instanceof Error ? error.message : "Google a refusé l’envoi (403)" };
       }

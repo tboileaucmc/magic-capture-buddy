@@ -5,7 +5,7 @@
 - Filter history joins to IDs touching support in either snapshot before comparing attachment-heavy missions; retain both sides for team changes.
 - Use SECURITY INVOKER version/delta RPCs for mutations, keeping CAS and RLS; reuse a snapshot only at the confirmed version and omit unchanged attachment fields to avoid whole-planning transfers.
 - Authenticated statements have a 30-second role timeout; function-local settings alone do not extend the active request timeout.
-- Google Calendar/Drive/Gmail calls run server-side through connector gateway; mission invites and the weekly PDF are sent from the connected Google account.
+- Invitations/PDF use Microsoft 365 only when the linked mailbox equals OUTLOOK_SENDER; events carry a mission-ID extended property; Google keeps missions it already holds.
 - Mission-sheet deletion clears Calendar reminders with sendUpdates=none, then awaits authenticated cancellation with the creation event ID and sendUpdates=all before removing the planning entry; either provider failure preserves the mission for retry.
 - The weekly PDF is drawn with jsPDF from data (no DOM capture) so the same code runs in the button and the Thursday cron route.
 - Weekly mail callbacks use a shared Paris-calendar scheduling helper and the existing national holiday classifier; managed UTC schedules cover both daylight-saving offsets while the helper selects only the intended sending slot.

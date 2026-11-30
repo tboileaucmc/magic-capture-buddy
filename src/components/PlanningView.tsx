@@ -487,7 +487,7 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
                                         {cat?.label}
                                       </span>
                                       {a.calendarPending ? (
-                                        <Hourglass className="size-3.5 shrink-0 text-primary" aria-label="Invitation Google en attente" ><title>Google a refusé l’envoi (403) · à revalider</title></Hourglass>
+                                        <Hourglass className="size-3.5 shrink-0 text-primary" aria-label="Invitation en attente" ><title>L’agenda a refusé l’envoi (403) · à revalider</title></Hourglass>
                                       ) : a.remote ? (
                                         <Home className="size-3.5 shrink-0 text-primary" strokeWidth={2.5} aria-label="Télétravail" />
                                       ) : a.toConfirm ? (
@@ -950,7 +950,7 @@ function AssignmentDialog({
             {" • "}{half === "AM" ? "Matin" : "Après-midi"}
           </DialogDescription>
         </DialogHeader>
-        {calendarPending && <div role="status" className="flex items-center gap-2 border-b px-6 py-3 text-sm text-primary"><Hourglass className="size-4 shrink-0" />Invitation Google en attente (403)</div>}
+        {calendarPending && <div role="status" className="flex items-center gap-2 border-b px-6 py-3 text-sm text-primary"><Hourglass className="size-4 shrink-0" />Invitation en attente (403)</div>}
         <MissionAttachments attachments={attachments} disabled={saving || deleting || readingFiles} onRemove={(index) => setAttachments((previous) => previous.filter((_, i) => i !== index))} />
         <Tabs defaultValue="mission" className="flex min-h-0 flex-1 flex-col">
           <TabsList className="grid h-auto shrink-0 grid-cols-2 rounded-none border-b bg-background p-2">
