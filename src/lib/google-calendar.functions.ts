@@ -10,6 +10,9 @@ const occurrenceSchema = z.object({
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
 });
 
+// Invitations may only reach company mailboxes, whatever the editor's role.
+const companyEmail = z.string().trim().email().max(254).regex(/^[^\s@<>,;"]+@cinemeccanica\.fr$/i, "Seules les adresses @cinemeccanica.fr peuvent être invitées");
+
 const schema = z.object({
   id: z.string().min(1).max(200),
   title: z.string().min(1).max(500),
@@ -18,8 +21,8 @@ const schema = z.object({
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   attendees: z.array(z.union([
-    z.string().email().transform((email) => ({ email })),
-    z.object({ email: z.string().email(), displayName: z.string().max(200) }),
+    companyEmail.transform((email) => ({ email })),
+    z.object({ email: companyEmail, displayName: z.string().max(200) }),
   ])).max(50),
   occurrence: occurrenceSchema.optional(),
   recurrence: z.array(z.string().regex(/^RRULE:FREQ=WEEKLY;BYDAY=(SU|MO|TU|WE|TH|FR|SA)$/)).max(1).default([]),
