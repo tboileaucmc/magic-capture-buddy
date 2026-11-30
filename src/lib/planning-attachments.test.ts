@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { attachmentMimeType } from "./planning-attachments";
+import { assertAttachmentTotal, attachmentDataSize, attachmentMimeType } from "./planning-attachments";
 import { saveMeetingAssignment } from "./planning-recurrence";
 import type { Assignment } from "./planning-types";
 
@@ -19,9 +19,16 @@ describe("mission email attachments", () => {
   it("accepts Outlook .msg files with a generic browser MIME type", () => {
     assert.equal(attachmentMimeType({ name: "mail.msg", type: "application/octet-stream", size: 100 }), "application/vnd.ms-outlook");
   });
-  it("keeps the 20 MiB size limit for email attachments", () => {
-    assert.equal(attachmentMimeType({ name: "mail.eml", type: "", size: 20 * 1024 * 1024 }), "message/rfc822");
-    assert.equal(attachmentMimeType({ name: "mail.eml", type: "", size: 20 * 1024 * 1024 + 1 }), undefined);
+  it("allows a single file up to 35 MiB", () => {
+    assert.equal(attachmentMimeType({ name: "mail.eml", type: "", size: 35 * 1024 * 1024 }), "message/rfc822");
+    assert.equal(attachmentMimeType({ name: "mail.eml", type: "", size: 35 * 1024 * 1024 + 1 }), undefined);
+  });
+  it("accepts exactly 35 MiB cumulative but rejects one additional byte", () => {
+    const files = [20, 15].map((mb) => ({ dataUrl: `data:application/pdf;base64,${Buffer.alloc(mb * 1024 * 1024).toString("base64")}` }));
+    assert.doesNotThrow(() => assertAttachmentTotal(files));
+    assert.throws(() => assertAttachmentTotal([...files, { dataUrl: "data:application/pdf;base64,QQ==" }]), /35 Mo cumulés/);
+    assert.equal(attachmentDataSize("data:application/pdf;base64,QQ=="), 1);
+    assert.equal(attachmentDataSize("data:application/pdf;base64,QUE="), 2);
   });
   it("rejects unsupported files", () => {
     assert.equal(attachmentMimeType({ name: "file.exe", type: "application/octet-stream", size: 100 }), undefined);

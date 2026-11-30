@@ -23,7 +23,7 @@ import { supportTechnicianIds, isSupportOnly } from "@/lib/planning-support";
 import { CinemaAddressSuggestions } from "@/components/CinemaAddressSuggestions";
 import { PlanningDateInput } from "@/components/PlanningDateInput";
 import { frenchHolidayName, planningDayKind } from "@/lib/planning-day";
-import { ATTACHMENT_ACCEPT, attachmentMimeType } from "@/lib/planning-attachments";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_LIMIT_MESSAGE, MAX_MISSION_ATTACHMENT_BYTES, assertAttachmentTotal, attachmentTotalSize, attachmentMimeType } from "@/lib/planning-attachments";
 import { MissionAttachments } from "@/components/MissionAttachments";
 import { supabase } from "@/integrations/supabase/client";
 import logoAsset from "@/assets/logo-cmc.png.asset.json";
@@ -842,17 +842,20 @@ function AssignmentDialog({
     setTechnicianIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const handleFiles = async (files: FileList | null) => {
-    if (!files) return;
+    if (!files || readingFiles) return;
     setReadingFiles(true);
     try {
     const accepted = Array.from(files).flatMap((file) => {
       const type = attachmentMimeType(file);
       if (!type) {
-        toast.error(`${file.name} : format non accepté ou taille supérieure à 20 Mo`);
+        toast.error(`${file.name} : format non accepté ou taille supérieure à 35 Mo`);
         return [];
       }
       return [{ file, type }];
     });
+    if (attachmentTotalSize(attachments) + accepted.reduce((total, entry) => total + entry.file.size, 0) > MAX_MISSION_ATTACHMENT_BYTES) {
+      throw new Error(ATTACHMENT_LIMIT_MESSAGE);
+    }
     const arr = await Promise.all(
       accepted
         .map(
@@ -866,6 +869,7 @@ function AssignmentDialog({
             }),
         ),
     );
+    assertAttachmentTotal([...attachments, ...arr]);
     setAttachments((prev) => [...prev, ...arr]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Lecture des pièces jointes impossible");
@@ -876,6 +880,10 @@ function AssignmentDialog({
 
   const save = () => {
     if (readingFiles) return;
+    try { assertAttachmentTotal(attachments); } catch (error) {
+      toast.error(error instanceof Error ? error.message : ATTACHMENT_LIMIT_MESSAGE);
+      return;
+    }
     if (!validateWeekly()) return;
     if (teamsUrl.trim() && !normalizeTeamsUrl(teamsUrl)) {
       toast.error("Saisissez un lien de réunion Microsoft Teams valide (https://…)");
@@ -1162,7 +1170,8 @@ function AssignmentDialog({
             )}
           </div>
           <div className="grid gap-2 border-t pt-5">
-            <Label htmlFor="mission-files" className="flex items-center gap-1"><Paperclip className="size-3.5" /> Pièces jointes (JPEG, PNG, PDF, EML, MSG — 20 Mo max)</Label>
+            <Label htmlFor="mission-files" className="flex items-center gap-1"><Paperclip className="size-3.5" /> Pièces jointes (JPEG, PNG, PDF, EML, MSG — 35 Mo cumulés max)</Label>
+            <span className="text-xs text-muted-foreground">{(attachmentTotalSize(attachments) / (1024 * 1024)).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} / 35 Mo</span>
             <Input id="mission-files" type="file" accept={ATTACHMENT_ACCEPT} multiple disabled={readingFiles || saving || deleting} onChange={(e) => { void handleFiles(e.target.files); e.target.value = ""; }} />
             {readingFiles && <span role="status" className="text-xs text-muted-foreground">Lecture des pièces jointes…</span>}
           </div>

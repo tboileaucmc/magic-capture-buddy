@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertAttachmentTotal, MAX_MISSION_ATTACHMENT_BYTES } from "./planning-attachments";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const occurrenceSchema = z.object({
@@ -30,8 +31,8 @@ const schema = z.object({
       z.object({
         name: z.string().max(300),
         type: z.enum(["image/jpeg", "image/png", "application/pdf", "message/rfc822", "application/vnd.ms-outlook"]),
-        // 20 Mo maximum par fichier (encodage base64 ≈ 4/3 + en-tête).
-        dataUrl: z.string().max(Math.ceil((20 * 1024 * 1024 * 4) / 3) + 200, "Fichier trop volumineux (20 Mo maximum)"),
+        // Encoded individual bound; the decoded cumulative limit is checked below.
+        dataUrl: z.string().max(Math.ceil((MAX_MISSION_ATTACHMENT_BYTES * 4) / 3) + 200, "Fichier trop volumineux (35 Mo cumulés maximum)"),
       }),
     )
     .max(10)
@@ -46,7 +47,7 @@ export async function uploadToDrive(f: { name: string; type: string; dataUrl: st
   const allowed = ["image/jpeg", "image/png", "application/pdf", "message/rfc822", "application/vnd.ms-outlook"];
   if (!allowed.includes(f.type)) throw new Error("Format de fichier non autorisé");
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  if (bytes.byteLength > 20 * 1024 * 1024) throw new Error("Fichier trop volumineux (20 Mo maximum)");
+  if (bytes.byteLength > MAX_MISSION_ATTACHMENT_BYTES) throw new Error("Fichier trop volumineux (35 Mo cumulés maximum)");
   const boundary = "mission" + Date.now();
   // Marqueur permettant à la purge trimestrielle de ne toucher qu'aux pièces jointes du planning.
   const meta = JSON.stringify({ name: f.name, mimeType: f.type, appProperties: { planningAttachment: "1" } });
@@ -120,7 +121,11 @@ export const cancelMissionInCalendar = createServerFn({ method: "POST" })
 /** Crée ou remplace l'événement dans l'agenda planning.cinemeccanica@gmail.com et invite les techniciens. */
 export const sendMissionToCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => schema.parse(d))
+  .inputValidator((d: unknown) => {
+    const mission = schema.parse(d);
+    assertAttachmentTotal(mission.attachments);
+    return mission;
+  })
   .handler(async ({ data, context }) => {
     const { assertCanEditMission } = await import("./roles.server");
     await assertCanEditMission(context.supabase, context.userId, { attendees: data.attendees.map((guest) => guest.email), missionId: data.id });

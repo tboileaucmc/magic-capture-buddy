@@ -83,11 +83,13 @@ test("large files use sequential Microsoft upload chunks without exposing connec
   ]);
 });
 
-test("20 MiB remains the file maximum and invalid formats fail before event creation", async () => {
+test("35 MiB cumulative is enforced before event creation and formats remain restricted", async () => {
   assert.throws(() => validateOutlookFiles([{ ...file, type: "application/x-executable" }]), /Format non autorisé/);
-  const dataUrl = `data:application/pdf;base64,${Buffer.alloc(20 * 1024 * 1024 + 1).toString("base64")}`;
-  assert.throws(() => validateOutlookFiles([{ ...file, dataUrl }]), /20 Mo maximum/);
+  const dataUrl = `data:application/pdf;base64,${Buffer.alloc(18 * 1024 * 1024).toString("base64")}`;
+  assert.doesNotThrow(() => validateOutlookFiles([{ ...file, dataUrl }]));
+  assert.throws(() => validateOutlookFiles([{ ...file, dataUrl }, { ...file, name: "deux.pdf", dataUrl }]), /35 Mo cumulés/);
   let calls = 0;
+  await assert.rejects(upsertOutlookEvent(mission, undefined, [{ ...file, dataUrl }, { ...file, dataUrl }], {}, false, async () => { calls += 1; return json({}); }), /35 Mo cumulés/);
   await assert.rejects(upsertOutlookEvent(mission, undefined, [{ ...file, dataUrl: "broken" }], {}, false, async () => { calls += 1; return json({}); }), /invalide/);
   assert.equal(calls, 0);
 });

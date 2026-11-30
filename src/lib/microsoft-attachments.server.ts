@@ -1,5 +1,5 @@
 import { OUTLOOK_URL } from "./microsoft-calendar.server";
-import { attachmentMimeType } from "./planning-attachments";
+import { assertAttachmentTotal, attachmentMimeType } from "./planning-attachments";
 
 export type OutlookFile = { name: string; type: string; dataUrl: string };
 const SMALL_FILE_LIMIT = 3 * 1024 * 1024;
@@ -13,11 +13,12 @@ async function checked(response: Response) {
 }
 
 export function validateOutlookFiles(files: OutlookFile[]) {
+  assertAttachmentTotal(files);
   for (const file of files) {
     const base64 = file.dataUrl.split(",")[1] ?? "";
     if (!base64 || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) throw new Error(`Fichier invalide : ${file.name}`);
     const size = base64.length * 3 / 4 - (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
-    if (attachmentMimeType({ ...file, size }) !== file.type) throw new Error(`Format non autorisé ou fichier trop volumineux (20 Mo maximum) : ${file.name}`);
+    if (attachmentMimeType({ ...file, size }) !== file.type) throw new Error(`Format non autorisé ou fichier trop volumineux (35 Mo cumulés maximum) : ${file.name}`);
   }
 }
 
