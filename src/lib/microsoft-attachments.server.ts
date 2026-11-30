@@ -39,7 +39,6 @@ export async function syncOutlookFiles(eventId: string, files: OutlookFile[], he
   const retained = new Set<string>();
   for (const file of files) {
     const base64 = file.dataUrl.split(",")[1] ?? "";
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     let unchanged = false;
     for (const old of stored.filter((candidate) => candidate.name === file.name && !retained.has(candidate.id))) {
       const detail = await checked(await request(`${endpoint}/${encodeURIComponent(old.id)}`, { headers }));
@@ -51,6 +50,7 @@ export async function syncOutlookFiles(eventId: string, files: OutlookFile[], he
       }
     }
     if (unchanged) continue;
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     if (bytes.length < SMALL_FILE_LIMIT) {
       await checked(await request(endpoint, { method: "POST", headers, body: JSON.stringify({
         "@odata.type": "#microsoft.graph.fileAttachment", name: file.name, contentType: file.type, contentBytes: base64, isInline: false,

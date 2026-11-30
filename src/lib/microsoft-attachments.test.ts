@@ -59,7 +59,7 @@ test("changed file replaces its old bytes even with the same name and size", asy
 });
 
 test("large files use sequential Microsoft upload chunks without exposing connector credentials", async () => {
-  const data = new Uint8Array(3 * 1024 * 1024 + 17);
+  const data = new Uint8Array(7 * 1024 * 1024 + 17);
   const base64 = Buffer.from(data).toString("base64");
   const ranges: string[] = [];
   let uploaded = 0;
@@ -76,7 +76,11 @@ test("large files use sequential Microsoft upload chunks without exposing connec
   };
   await syncOutlookFiles("event", [{ ...file, dataUrl: `data:application/pdf;base64,${base64}` }], { Authorization: "test", "X-Connection-Api-Key": "test" }, request);
   assert.equal(uploaded, data.byteLength);
-  assert.deepEqual(ranges, [`bytes 0-${data.byteLength - 1}/${data.byteLength}`]);
+  assert.deepEqual(ranges, [
+    `bytes 0-3276799/${data.byteLength}`,
+    `bytes 3276800-6553599/${data.byteLength}`,
+    `bytes 6553600-${data.byteLength - 1}/${data.byteLength}`,
+  ]);
 });
 
 test("20 MiB remains the file maximum and invalid formats fail before event creation", async () => {
