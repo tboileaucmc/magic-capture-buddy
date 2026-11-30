@@ -17,7 +17,9 @@ export type Technician = {
 export type Attachment = {
   name: string;
   type: string; // mime
-  dataUrl: string; // base64 data URL
+  dataUrl?: string; // base64 data URL, present only before storage or once loaded
+  fileId?: string; // content stored apart in mission_attachment_files
+  size?: number; // decoded bytes
 };
 
 export type Assignment = {

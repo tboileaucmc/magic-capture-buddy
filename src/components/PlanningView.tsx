@@ -32,6 +32,7 @@ import { usePlanning } from "@/lib/planning-store";
 import { acceptedCalendarResult, CalendarForbiddenError, missionNeedsCalendar, saveCalendarMission } from "@/lib/planning-calendar-status";
 import type { Assignment, HalfDay } from "@/lib/planning-types";
 import { assignmentOccursOn, nextWeeklyDate, meetingOccurrence } from "@/lib/planning-recurrence";
+import { storeAttachmentFiles } from "@/lib/attachment-files";
 import { googlePayload, mailtoUrl, normalizeTeamsUrl } from "@/lib/calendar-export";
 import { sendMissionToCalendar, cancelMissionInCalendar } from "@/lib/google-calendar.functions";
 import type { Technician as Tech } from "@/lib/planning-types";
@@ -800,7 +801,18 @@ function AssignmentDialog({
   const [missionId] = useState(existing?.id ?? uid());
   const sendCalendar = useServerFn(sendMissionToCalendar);
 
-  const persist = async (a: Assignment, message: string) => {
+  const persist = async (input: Assignment, message: string) => {
+    let a = input;
+    try {
+      setSaving(true);
+      const stored = await storeAttachmentFiles(a.attachments);
+      a = { ...a, attachments: stored };
+      if (stored) setAttachments(stored);
+    } catch (error) {
+      setSaving(false);
+      toast.error(`Modification non enregistrée ; aucun envoi effectué : ${error instanceof Error ? error.message : error}`);
+      return;
+    }
     if (onSaveDays) {
       setSaving(true);
       try {

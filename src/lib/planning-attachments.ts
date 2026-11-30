@@ -11,11 +11,13 @@ export function attachmentDataSize(dataUrl: string): number {
   return length * 3 / 4 - (dataUrl.endsWith("==") ? 2 : dataUrl.endsWith("=") ? 1 : 0);
 }
 
-export function attachmentTotalSize(files: readonly { dataUrl: string }[]): number {
-  return files.reduce((total, file) => total + attachmentDataSize(file.dataUrl), 0);
+type SizedFile = { dataUrl?: string; size?: number };
+
+export function attachmentTotalSize(files: readonly SizedFile[]): number {
+  return files.reduce((total, file) => total + (file.dataUrl ? attachmentDataSize(file.dataUrl) : file.size ?? 0), 0);
 }
 
-export function assertAttachmentTotal(files: readonly { dataUrl: string }[]): void {
+export function assertAttachmentTotal(files: readonly SizedFile[]): void {
   if (attachmentTotalSize(files) > MAX_MISSION_ATTACHMENT_BYTES) throw new Error(ATTACHMENT_LIMIT_MESSAGE);
 }
 

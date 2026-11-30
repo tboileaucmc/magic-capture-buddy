@@ -59,6 +59,24 @@ export type Database = {
         }
         Relationships: []
       }
+      mission_attachment_files: {
+        Row: {
+          created_at: string
+          data: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          data: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          id?: string
+        }
+        Relationships: []
+      }
       mission_history: {
         Row: {
           action: string

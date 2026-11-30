@@ -211,7 +211,7 @@ export function googlePayload(input: Assignment, techs: Technician[]) {
     meet: Boolean((input.googleMeet || input.teamsMeeting) && !input.toConfirm),
     teamsMeeting: Boolean(input.teamsMeeting && !input.toConfirm),
     reminder15: Boolean((input.teamsMeeting && !input.toConfirm) || normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "")),
-    attachments: (a.attachments ?? []).map((f) => ({ name: f.name, type: f.type, dataUrl: f.dataUrl })),
+    attachments: (a.attachments ?? []).map((f) => (f.fileId && !f.dataUrl ? { name: f.name, type: f.type, fileId: f.fileId, size: f.size } : { name: f.name, type: f.type, dataUrl: f.dataUrl ?? "" })),
   };
 }
 

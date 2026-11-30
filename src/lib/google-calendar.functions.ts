@@ -35,8 +35,10 @@ const schema = z.object({
         name: z.string().max(300),
         type: z.enum(["image/jpeg", "image/png", "application/pdf", "message/rfc822", "application/vnd.ms-outlook"]),
         // Encoded individual bound; the decoded cumulative limit is checked below.
-        dataUrl: z.string().max(Math.ceil((MAX_MISSION_ATTACHMENT_BYTES * 4) / 3) + 200, "Fichier trop volumineux (35 Mo cumulés maximum)"),
-      }),
+        dataUrl: z.string().max(Math.ceil((MAX_MISSION_ATTACHMENT_BYTES * 4) / 3) + 200, "Fichier trop volumineux (35 Mo cumulés maximum)").optional(),
+        fileId: z.string().uuid().optional(),
+        size: z.number().int().nonnegative().optional(),
+      }).refine((f) => Boolean(f.dataUrl || f.fileId), "Fichier joint invalide"),
     )
     .max(10)
     .default([]),
@@ -132,6 +134,8 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { assertCanEditMission } = await import("./roles.server");
     await assertCanEditMission(context.supabase, context.userId, { attendees: data.attendees.map((guest) => guest.email), missionId: data.id });
+    const { loadAttachmentFiles } = await import("./attachment-files.server");
+    const files = await loadAttachmentFiles(context.supabase, data.attachments);
     if (data.occurrence) {
       const { assertCalendarOccurrence } = await import("./calendar-occurrence-validation.server");
       await assertCalendarOccurrence(context.supabase, context.userId, data.id, data.occurrence);
@@ -153,7 +157,7 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
         if (!target && data.occurrence) throw new Error("Réunion introuvable dans l’agenda Microsoft : modification non enregistrée");
         let ev;
         try {
-          ev = await ms.upsertOutlookEvent(data, target, data.attachments, outlook, Boolean(data.occurrence));
+          ev = await ms.upsertOutlookEvent(data, target, files, outlook, Boolean(data.occurrence));
         } catch (e) {
           providerStatus = (e as { status?: number }).status;
           throw e;
@@ -176,7 +180,7 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
     const driveKey = process.env.GOOGLE_DRIVE_API_KEY;
     const attachments = [];
     if (driveKey) {
-      for (const f of data.attachments) attachments.push(await uploadToDrive(f, lovableKey, driveKey));
+      for (const f of files) attachments.push(await uploadToDrive(f, lovableKey, driveKey));
     }
     const body = {
       ...(!data.occurrence ? { id } : {}),
