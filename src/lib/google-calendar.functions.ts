@@ -142,12 +142,9 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
       if (!legacy) {
         const target = master && data.occurrence ? await ms.findOutlookOccurrence(master, data.occurrence.dateISO, data.occurrence.startTime, outlook) : master;
         if (!target && data.occurrence) throw new Error("Réunion introuvable dans l’agenda Microsoft : modification non enregistrée");
-        const driveKey = process.env.GOOGLE_DRIVE_API_KEY;
-        const links = [];
-        if (driveKey && lovableKey) for (const f of data.attachments) links.push(await uploadToDrive(f, lovableKey, driveKey));
         let ev;
         try {
-          ev = await ms.upsertOutlookEvent(data, target, links, outlook, Boolean(data.occurrence));
+          ev = await ms.upsertOutlookEvent(data, target, data.attachments, outlook, Boolean(data.occurrence));
         } catch (e) {
           providerStatus = (e as { status?: number }).status;
           throw e;

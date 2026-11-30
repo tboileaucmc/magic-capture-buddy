@@ -69,11 +69,19 @@ export function outlookEventBody(m: OutlookMission, links: { title: string; file
 }
 
 /** Create or update; Outlook emails attendees itself. */
-export async function upsertOutlookEvent(m: OutlookMission, existingId: string | undefined, links: { title: string; fileUrl: string }[], headers: Record<string, string>, isOccurrence: boolean, request: typeof fetch = fetch) {
-  const body = outlookEventBody(m, links, !isOccurrence);
-  const res = existingId
-    ? await request(`${OUTLOOK_URL}/me/events/${existingId}`, { method: "PATCH", headers, body: JSON.stringify(body) })
-    : await request(`${OUTLOOK_URL}/me/events`, { method: "POST", headers, body: JSON.stringify(body) });
+export async function upsertOutlookEvent(m: OutlookMission, existingId: string | undefined, files: import("./microsoft-attachments.server").OutlookFile[], headers: Record<string, string>, isOccurrence: boolean, request: typeof fetch = fetch) {
+  const { syncOutlookFiles, validateOutlookFiles } = await import("./microsoft-attachments.server");
+  validateOutlookFiles(files);
+  const body = outlookEventBody(m, [], !isOccurrence);
+  let eventId = existingId;
+  if (!eventId) {
+    // Create without guests: no invitation goes out until every file is attached.
+    const draft = await request(`${OUTLOOK_URL}/me/events`, { method: "POST", headers, body: JSON.stringify({ ...body, attendees: [] }) });
+    if (!draft.ok) await fail(draft, "Préparation agenda");
+    eventId = ((await draft.json()) as { id: string }).id;
+  }
+  await syncOutlookFiles(eventId, files, headers, request);
+  const res = await request(`${OUTLOOK_URL}/me/events/${encodeURIComponent(eventId)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
   if (!res.ok) await fail(res, "Envoi agenda");
   const ev = (await res.json()) as { id: string; onlineMeeting?: { joinUrl?: string } };
   return { id: ev.id, joinUrl: ev.onlineMeeting?.joinUrl };
