@@ -763,7 +763,7 @@ function AssignmentDialog({
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [link, setLink] = useState(existing?.link ?? "");
   const [teamsUrl, setTeamsUrl] = useState(existing?.teamsUrl ?? "");
-  const [teamsMeeting, setTeamsMeeting] = useState(existing?.teamsMeeting ?? false);
+  const [teamsMeeting, setTeamsMeeting] = useState(Boolean(existing?.teamsMeeting || existing?.teamsUrl));
   const googleMeet = existing?.googleMeet ?? false;
   const [weekly, setWeekly] = useState(existing?.recurrence === "weekly");
   const [repeatDay, setRepeatDay] = useState(String(new Date(`${existing?.dateISO ?? dateISO}T00:00:00Z`).getUTCDay()));
@@ -868,7 +868,7 @@ function AssignmentDialog({
   const save = () => {
     if (readingFiles) return;
     if (!validateWeekly()) return;
-    if (!teamsMeeting && teamsUrl.trim() && !normalizeTeamsUrl(teamsUrl)) {
+    if (teamsUrl.trim() && !normalizeTeamsUrl(teamsUrl)) {
       toast.error("Saisissez un lien de réunion Microsoft Teams valide (https://…)");
       return;
     }
@@ -900,8 +900,8 @@ function AssignmentDialog({
       endTime: missionEndTime,
       notes: notes.trim() || undefined,
       link: link.trim() || undefined,
-      teamsUrl: teamsMeeting ? undefined : normalizeTeamsUrl(teamsUrl),
-      teamsMeeting: teamsMeeting || undefined,
+      teamsUrl: normalizeTeamsUrl(teamsUrl),
+      teamsMeeting: (teamsMeeting && !normalizeTeamsUrl(teamsUrl)) || undefined,
       googleMeet: googleMeet || undefined,
       meetUrl: existing?.meetUrl,
       toConfirm: toConfirm || undefined,
@@ -932,8 +932,8 @@ function AssignmentDialog({
     endTime: missionEndTime,
     notes,
     link,
-    teamsUrl: teamsMeeting ? undefined : normalizeTeamsUrl(teamsUrl),
-    teamsMeeting: teamsMeeting || undefined,
+    teamsUrl: normalizeTeamsUrl(teamsUrl),
+    teamsMeeting: (teamsMeeting && !normalizeTeamsUrl(teamsUrl)) || undefined,
     meetUrl: existing?.meetUrl,
     googleMeet,
     toConfirm,
@@ -1136,11 +1136,12 @@ function AssignmentDialog({
               <Checkbox id="mission-teams-auto" checked={teamsMeeting} disabled={saving || deleting} onCheckedChange={(checked) => setTeamsMeeting(checked === true)} />
               <Label htmlFor="mission-teams-auto" className="flex items-center gap-1"><Video className="size-3.5" /> Teams</Label>
             </div>
-            {!teamsMeeting && <>
-            <Label htmlFor="mission-teams" className="flex items-center gap-1">Lien Teams existant (optionnel)</Label>
+            {teamsMeeting && <>
+            <Label htmlFor="mission-teams" className="flex items-center gap-1">Lien de la réunion Teams (optionnel)</Label>
+            <p className="text-xs text-muted-foreground">Collez ici votre lien Teams ; laissé vide, la réunion sera créée automatiquement.</p>
             <Input id="mission-teams" type="url" value={teamsUrl} onChange={(e) => setTeamsUrl(e.target.value)} maxLength={4000} placeholder="https://teams.microsoft.com/l/meetup-join/…" />
             </>}
-            {!teamsMeeting && normalizeTeamsUrl(teamsUrl) && (
+            {teamsMeeting && normalizeTeamsUrl(teamsUrl) && (
               <Button variant="outline" className="w-fit" asChild>
                 <a href={normalizeTeamsUrl(teamsUrl)} target="_blank" rel="noopener noreferrer"><Video /> Rejoindre la réunion Teams</a>
               </Button>
@@ -1197,7 +1198,7 @@ function AssignmentDialog({
                 disabled={deleting || saving || readingFiles}
                 onClick={() => {
                   if (!validateWeekly()) return;
-                  if (!teamsMeeting && teamsUrl.trim() && !normalizeTeamsUrl(teamsUrl)) {
+                  if (teamsUrl.trim() && !normalizeTeamsUrl(teamsUrl)) {
                     toast.error("Saisissez un lien de réunion Microsoft Teams valide (https://…)");
                     return;
                   }
