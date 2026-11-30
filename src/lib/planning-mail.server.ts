@@ -15,7 +15,10 @@ export function isoWeek(date: Date): number {
 
 /** Génère le PDF des 2 semaines à venir et l'envoie depuis planning.cinemeccanica@gmail.com (destinataires en copie cachée). */
 export async function sendPlanningMail(data: PlanningData, recipients: string[]) {
+  recipients = recipients.map((r) => r.trim().toLowerCase()).filter(Boolean);
   if (recipients.length === 0) throw new Error("La liste de diffusion est vide");
+  const outsider = recipients.find((r) => !/^[^\s@<>,;"]+@cinemeccanica\.fr$/.test(r));
+  if (outsider) throw new Error("Seules les adresses @cinemeccanica.fr peuvent recevoir le planning");
   const start = nextMonday();
   const label = periodLabel(start);
   const weeks = [0, 7].map((offset) => {
