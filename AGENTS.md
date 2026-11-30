@@ -34,4 +34,4 @@
 - Resolve category-specific hours through planning-hours for consistent form, saved mission and exports.
 - Split finite multi-day missions into ordinary assignments per selected technician/date; retain the original event ID once, await Calendar updates and replace planning in one mutation to avoid overlapping days.
 <!-- LOVABLE:END -->
-- Calendar invitation attendees are restricted to @cinemeccanica.fr in the server schema for every role, so editors cannot invite outsiders.
+- Invitation attendees: @cinemeccanica.fr only, enforced in the server schema for all roles.
