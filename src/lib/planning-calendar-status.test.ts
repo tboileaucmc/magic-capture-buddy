@@ -5,6 +5,25 @@ import type { Assignment } from "./planning-types";
 
 const mission: Assignment = { id: "retry", technicianIds: ["support"], dateISO: "2026-11-16", half: "AM", categoryId: "noc", title: "SUPPORT", address: "", startTime: "08:00", endTime: "12:00" };
 const categories = [{ id: "travel-custom-id", label: "Trajet" }, { id: "noc", label: "NOC" }];
+describe("Création Teams automatique", () => {
+  it("conserve la case cochée et le lien retourné après la sauvegarde", async () => {
+    const writes: Assignment[] = [];
+    const teamsLink = "https://teams.microsoft.com/l/meetup-join/created";
+    const outcome = { saved: false, sent: false };
+    await saveCalendarMission({ ...mission, teamsMeeting: true }, async (a) => { writes.push(a); }, async () => ({ ok: true, meetUrl: teamsLink }), () => {}, outcome, categories);
+    assert.equal(writes.length, 2);
+    assert.equal(writes[1]?.teamsMeeting, true);
+    assert.equal(writes[1]?.meetUrl, teamsLink);
+    assert.deepEqual(outcome, { saved: true, sent: true });
+  });
+  it("garde la fiche ouverte sans annoncer un envoi quand Teams n’est pas activé", async () => {
+    let closed = false;
+    const outcome = { saved: false, sent: false };
+    await assert.rejects(saveCalendarMission({ ...mission, teamsMeeting: true }, async () => {}, async () => { throw new Error("Teams n’est pas activé"); }, () => { closed = true; }, outcome, categories), /Teams n’est pas activé/);
+    assert.equal(closed, false);
+    assert.deepEqual(outcome, { saved: true, sent: false });
+  });
+});
 describe("Missions Trajet sans notifications d’agenda", () => {
   it("reconnaît Trajet par son libellé et conserve les autres envois", () => {
     assert.equal(missionNeedsCalendar({ categoryId: "travel-custom-id" }, categories), false);

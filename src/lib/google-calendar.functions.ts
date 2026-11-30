@@ -23,6 +23,7 @@ const schema = z.object({
   occurrence: occurrenceSchema.optional(),
   recurrence: z.array(z.string().regex(/^RRULE:FREQ=WEEKLY;BYDAY=(SU|MO|TU|WE|TH|FR|SA)$/)).max(1).default([]),
   meet: z.boolean().default(false),
+  teamsMeeting: z.boolean().default(false),
   reminder15: z.boolean().default(false),
   attachments: z
     .array(
@@ -154,6 +155,7 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
         return { ok: true as const, meetUrl: data.meet ? ev.joinUrl : undefined };
       }
     }
+    if (data.teamsMeeting) throw new Error("Création Teams indisponible pour cette mission : utilisez une nouvelle mission Microsoft 365 ou un lien Teams existant.");
     if (!lovableKey || !calKey) throw new Error("Agenda non connecté");
     const headers = {
       Authorization: `Bearer ${lovableKey}`,

@@ -20,6 +20,25 @@ it("uses the public Waze launch page in every invitation format", () => {
 });
 
 describe("Liens de réunion Teams", () => {
+  it("demande la création automatique uniquement quand Teams est coché", () => {
+    assert.equal(googlePayload({ ...mission, teamsMeeting: true }, []).meet, true);
+    assert.equal(googlePayload({ ...mission, teamsMeeting: true }, []).teamsMeeting, true);
+    assert.equal(googlePayload(mission, []).meet, false);
+    assert.equal(googlePayload(mission, []).teamsMeeting, false);
+  });
+  it("diffère la création Teams tant que la mission reste à confirmer", () => {
+    const payload = googlePayload({ ...mission, teamsMeeting: true, toConfirm: true }, []);
+    assert.equal(payload.meet, false);
+    assert.equal(payload.teamsMeeting, false);
+  });
+  it("réutilise le lien Teams généré et le masque avant confirmation", () => {
+    const { teamsUrl: _manualUrl, ...withoutManualLink } = mission;
+    const generated = { ...withoutManualLink, teamsMeeting: true, meetUrl: teamsUrl };
+    assert.ok(buildHtmlDescription(generated).includes(`href="${teamsUrl}"`));
+    assert.ok(buildDescription(generated).includes(teamsUrl));
+    assert.ok(!buildHtmlDescription({ ...generated, toConfirm: true }).includes(teamsUrl));
+    assert.ok(!buildDescription({ ...generated, toConfirm: true }).includes(teamsUrl));
+  });
   it("accepte les liens HTTPS Microsoft Teams et refuse les autres destinations", () => {
     assert.equal(normalizeTeamsUrl(` ${teamsUrl} `), teamsUrl);
     assert.equal(normalizeTeamsUrl("https://teams.live.com/meet/123"), "https://teams.live.com/meet/123");

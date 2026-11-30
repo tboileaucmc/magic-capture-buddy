@@ -35,9 +35,11 @@ export type Assignment = {
   notes?: string;
   link?: string;
   teamsUrl?: string;
+  /** Request automatic Teams creation through the dedicated Microsoft mailbox. */
+  teamsMeeting?: boolean;
   /** Ask Google Calendar to create a Meet link for this mission. */
   googleMeet?: boolean;
-  /** Meet link returned by Google, shown back in the mission sheet. */
+  /** Meeting link returned by the calendar provider, shown back in the mission sheet. */
   meetUrl?: string;
   /** Weekly series anchored to dateISO, with no end date. */
   recurrence?: "weekly";

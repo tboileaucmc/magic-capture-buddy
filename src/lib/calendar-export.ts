@@ -53,6 +53,7 @@ export function maskIfToConfirm(input: Assignment): Assignment {
     notes: "Un rendez-vous est prévu sur ce créneau. Les détails vous seront communiqués après confirmation.",
     link: undefined,
     teamsUrl: undefined,
+    meetUrl: undefined,
     attachments: [],
   };
 }
@@ -66,7 +67,7 @@ export function buildDescription(input: Assignment): string {
   }
   if (a.notes) lines.push("", a.notes);
   if (a.link) lines.push("", `Lien: ${a.link}`);
-  const teamsUrl = a.teamsUrl ? normalizeTeamsUrl(a.teamsUrl) : undefined;
+  const teamsUrl = normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "");
   if (teamsUrl) lines.push("", `Réunion Teams : ${teamsUrl}`);
   if (a.attachments?.length) {
     lines.push("", "Pièces jointes:");
@@ -207,8 +208,9 @@ export function googlePayload(input: Assignment, techs: Technician[]) {
     end: `${a.endDateISO ?? a.dateISO}T${a.endTime || "17:00"}`,
     attendees: techs.filter((t) => /.+@.+\..+/.test(t.email)).map((t) => ({ email: t.email, displayName: invitationGuestName(t.name) })),
     recurrence: recurrence ? [recurrence] : [],
-    meet: Boolean(input.googleMeet && !input.toConfirm),
-    reminder15: Boolean(a.teamsUrl && normalizeTeamsUrl(a.teamsUrl)),
+    meet: Boolean((input.googleMeet || input.teamsMeeting) && !input.toConfirm),
+    teamsMeeting: Boolean(input.teamsMeeting && !input.toConfirm),
+    reminder15: Boolean((input.teamsMeeting && !input.toConfirm) || normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "")),
     attachments: (a.attachments ?? []).map((f) => ({ name: f.name, type: f.type, dataUrl: f.dataUrl })),
   };
 }
@@ -230,7 +232,7 @@ export function buildHtmlDescription(input: Assignment): string {
   }
   if (a.notes && !input.toConfirm) parts.push(`<br><br>📝 <b>Notes :</b><br>${esc(a.notes).replace(/\n/g, "<br>")}`);
   if (a.link) parts.push(`<br><br>🔗 <a href="${esc(a.link).replace(/"/g, "&quot;")}">Lien utile</a>`);
-  const teamsUrl = a.teamsUrl ? normalizeTeamsUrl(a.teamsUrl) : undefined;
+  const teamsUrl = normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "");
   if (teamsUrl) parts.push(`<br><br>💻 <a href="${esc(teamsUrl).replace(/"/g, "&quot;")}">Rejoindre Teams</a>`);
   if (a.attachments?.length) parts.push(`<br><br>📎 <b>Documents joints :</b> ${a.attachments.map((f) => esc(f.name)).join(", ")}`);
   parts.push(`<br><br>Bonne mission et merci ! 🙌<br><i>— L'équipe Planning Cinemeccanica</i>`);

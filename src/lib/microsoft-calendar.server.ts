@@ -69,9 +69,19 @@ export function outlookEventBody(m: OutlookMission, links: { title: string; file
 }
 
 /** Create or update; Outlook emails attendees itself. */
+export async function assertTeamsAvailable(headers: Record<string, string>, request: typeof fetch = fetch) {
+  const res = await request(`${OUTLOOK_URL}/me/calendar?$select=allowedOnlineMeetingProviders`, { headers });
+  if (!res.ok) await fail(res, "Vérification Teams");
+  const calendar = await res.json() as { allowedOnlineMeetingProviders?: string[] };
+  if (!calendar.allowedOnlineMeetingProviders?.includes("teamsForBusiness")) {
+    throw new Error(`Teams n’est pas activé pour ${OUTLOOK_SENDER}. Demandez à votre administrateur Microsoft 365 d’activer Teams pour cette boîte, ou utilisez un lien Teams existant. Aucune invitation n’a été envoyée.`);
+  }
+}
+
 export async function upsertOutlookEvent(m: OutlookMission, existingId: string | undefined, files: import("./microsoft-attachments.server").OutlookFile[], headers: Record<string, string>, isOccurrence: boolean, request: typeof fetch = fetch) {
   const { syncOutlookFiles, validateOutlookFiles } = await import("./microsoft-attachments.server");
   validateOutlookFiles(files);
+  if (m.meet) await assertTeamsAvailable(headers, request);
   const body = outlookEventBody(m, [], !isOccurrence);
   let eventId = existingId;
   if (!eventId) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MISSION_PROP, outlookEventBody, pickOutlookKey } from "./microsoft-calendar.server";
+import { MISSION_PROP, outlookEventBody, pickOutlookKey, assertTeamsAvailable, upsertOutlookEvent } from "./microsoft-calendar.server";
 
 const m = { id: "a1", title: "T", location: "L", description: "D", start: "2026-12-07T09:00", end: "2026-12-07T10:00", attendees: [{ email: "x@y.fr", displayName: "X" }], recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"], meet: false, reminder15: false };
 
@@ -14,6 +14,28 @@ test("editing one occurrence never rewrites series identity", () => {
   const b = outlookEventBody(m, [], false);
   assert.equal(b.recurrence, undefined);
   assert.equal(b.singleValueExtendedProperties, undefined);
+});
+
+test("a checked automatic meeting creates a Teams event and keeps availability free", () => {
+  const body = outlookEventBody({ ...m, meet: true }, [], true);
+  assert.equal(body.isOnlineMeeting, true);
+  assert.equal(body.onlineMeetingProvider, "teamsForBusiness");
+  assert.equal(body.showAs, "free");
+  assert.equal(outlookEventBody(m, [], true).isOnlineMeeting, undefined);
+});
+
+test("a mailbox without Teams fails before any event or invitation is written", async () => {
+  const methods: string[] = [];
+  const request: typeof fetch = async (_url, init) => {
+    methods.push(init?.method ?? "GET");
+    return new Response(JSON.stringify({ allowedOnlineMeetingProviders: [] }));
+  };
+  await assert.rejects(upsertOutlookEvent({ ...m, meet: true }, undefined, [], {}, false, request), /Teams n’est pas activé pour noreply@cinemeccanica.fr/);
+  assert.deepEqual(methods, ["GET"]);
+});
+
+test("Teams-capable mailboxes pass the preflight check", async () => {
+  await assertTeamsAvailable({}, async () => new Response(JSON.stringify({ allowedOnlineMeetingProviders: ["teamsForBusiness"] })));
 });
 
 const headers = (key: string) => ({ "X-Connection-Api-Key": key });
