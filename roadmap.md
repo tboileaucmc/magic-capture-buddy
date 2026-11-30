@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Recherche des missions dans le bandeau réservée aux super administrateurs : intitulé, adresse, technicien, catégorie ou date sur tout le planning ; ouverture de la fiche et de sa semaine. 23 tests réussis ; recherche réelle, clic, clavier, absence de résultat et actualisation vérifiés sur ordinateur/téléphone sans sauvegarde ni invitation.
 - [x] Case Teams : demande de création Microsoft à la validation, lien conservé et ancienne option Google indépendante ; 38 tests réussis, case et navigation des rubriques vérifiées en session réelle sur ordinateur/téléphone, aucun envoi de contrôle. Refus explicite avant toute invitation si la boîte ne peut pas créer Teams.
 - [ ] Activation Teams sur noreply@cinemeccanica.fr par l’administrateur Microsoft 365 : Microsoft renvoie allowedOnlineMeetingProviders vide ; création réelle et réception de l’invitation bloquées jusqu’à cette activation, puis publication nécessaire.
 - [x] Fiche de mission : retrait des boutons Google Agenda, Outlook et ICS, et de la création Google Meet ; champ Teams et anciens liens de visioconférence conservés. Affichage vérifié en session réelle sans enregistrement ni invitation.

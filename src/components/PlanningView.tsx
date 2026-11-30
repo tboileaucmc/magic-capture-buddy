@@ -8,6 +8,7 @@ import { PLANNING_GROUPS, filterPlanningTechnicians, technicianSection, type Pla
 import { deleteMissionDays, missionDates, persistDeletedMissionDays, splitMissionDays } from "@/lib/planning-week-edit";
 import { planningValuesEqual } from "@/lib/planning-delta";
 import { MissionDaysDialog } from "@/components/MissionDaysDialog";
+import { MissionSearch } from "@/components/MissionSearch";
 import { openWaze } from "@/lib/waze";
 import { toast } from "sonner";
 import { BroadcastDialog } from "@/components/BroadcastDialog";
@@ -179,6 +180,14 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
             </div>
           </div>
           <div className="planning-toolbar grid min-w-0 gap-2 lg:flex lg:items-center lg:gap-1.5 lg:overflow-x-auto lg:pb-1 lg:[&>button]:shrink-0 lg:[&>button]:px-2">
+            {isAdmin && <MissionSearch assignments={data.assignments} technicians={data.technicians} categories={data.categories}
+              role={role} light={light} onSelect={(mission) => {
+                const technicianId = mission.technicianIds[0];
+                if (!technicianId) { toast.error("Cette mission n’a pas de technicien assigné"); return; }
+                setGroupFilter("all");
+                setWeekStart(startOfWeek(new Date(`${mission.dateISO}T12:00:00`)));
+                setEditing({ technicianId, dateISO: mission.dateISO, half: mission.half, existing: mission });
+              }} />}
             <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:contents">
             <Select value={groupFilter} onValueChange={(value) => {
               if (value in PLANNING_GROUPS) setGroupFilter(value as PlanningGroup);
