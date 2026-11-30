@@ -91,7 +91,7 @@ const VIEW_DAYS: Record<ViewMode, number> = { "1w": 7, "2w": 14, "1m": 28 };
 const VIEW_STEP: Record<ViewMode, number> = { "1w": 7, "2w": 14, "1m": 28 };
 
 export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => void }) {
-  const { data, upsertAssignment, deleteAssignment, addTechnician, updateTechnician, removeTechnician, addCategory, removeCategory, updateCategoryColor, addAssignments, replaceAssignmentDays } = usePlanning();
+  const { data, hydrated, upsertAssignment, deleteAssignment, addTechnician, updateTechnician, removeTechnician, addCategory, removeCategory, updateCategoryColor, addAssignments, replaceAssignmentDays } = usePlanning();
   const { role, canEdit, isSupportEditor, isAdmin } = useRole();
   const supportIds = useMemo(() => supportTechnicianIds(data.technicians), [data.technicians]);
   const canEditTech = (id: string) => canEdit || (isSupportEditor && supportIds.has(id));
@@ -163,6 +163,14 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
 
   const categoryById = (id: string) => data.categories.find((c) => c.id === id);
 
+  if (!hydrated) {
+    return (
+      <div className="planning-surface flex h-dvh flex-col items-center justify-center gap-5 bg-background p-6" aria-busy="true">
+        <img src={logoAsset.url} alt="Cinemeccanica France" width={1010} height={320} className="h-auto w-[220px] max-w-full object-contain" />
+        <p role="status" className="text-sm text-muted-foreground">Chargement du planning…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="planning-surface h-dvh min-w-0 overflow-hidden bg-background p-2 sm:p-4 md:p-6">
