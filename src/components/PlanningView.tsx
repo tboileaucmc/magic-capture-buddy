@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Trash2, Calendar as CalIcon, Mail, Download, MapPin, Link as LinkIcon, Paperclip, ChevronLeft, ChevronRight, ChevronDown, Shield, Tags, History, Star, CheckCircle2, Sun, Moon, Pencil, Video, Repeat, Copy, FileText, Users, Clock, Home, Hourglass } from "lucide-react";
+import { Plus, Trash2, Calendar as CalIcon, Mail, MapPin, Link as LinkIcon, Paperclip, ChevronLeft, ChevronRight, ChevronDown, Shield, Tags, History, Star, CheckCircle2, Sun, Moon, Pencil, Video, Repeat, Copy, FileText, Users, Clock, Home, Hourglass } from "lucide-react";
 import { copyMission, duplicateWeek } from "@/lib/planning-duplicate";
 import { missionHours, endHalfAfterTimeChange, startHalfFromTime } from "@/lib/planning-hours";
 import { PLANNING_GROUPS, filterPlanningTechnicians, technicianSection, type PlanningGroup } from "@/lib/planning-regions";
@@ -31,7 +31,7 @@ import { usePlanning } from "@/lib/planning-store";
 import { acceptedCalendarResult, CalendarForbiddenError, missionNeedsCalendar, saveCalendarMission } from "@/lib/planning-calendar-status";
 import type { Assignment, HalfDay } from "@/lib/planning-types";
 import { assignmentOccursOn, nextWeeklyDate, meetingOccurrence } from "@/lib/planning-recurrence";
-import { downloadICS, googleCalendarUrl, googlePayload, mailtoUrl, outlookCalendarUrl, normalizeTeamsUrl } from "@/lib/calendar-export";
+import { googlePayload, mailtoUrl, normalizeTeamsUrl } from "@/lib/calendar-export";
 import { sendMissionToCalendar, cancelMissionInCalendar } from "@/lib/google-calendar.functions";
 import type { Technician as Tech } from "@/lib/planning-types";
 
@@ -763,7 +763,7 @@ function AssignmentDialog({
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [link, setLink] = useState(existing?.link ?? "");
   const [teamsUrl, setTeamsUrl] = useState(existing?.teamsUrl ?? "");
-  const [googleMeet, setGoogleMeet] = useState(existing?.googleMeet ?? false);
+  const googleMeet = existing?.googleMeet ?? false;
   const [weekly, setWeekly] = useState(existing?.recurrence === "weekly");
   const [repeatDay, setRepeatDay] = useState(String(new Date(`${existing?.dateISO ?? dateISO}T00:00:00Z`).getUTCDay()));
   const [toConfirm, setToConfirm] = useState(existing?.toConfirm ?? false);
@@ -1135,18 +1135,10 @@ function AssignmentDialog({
                 <a href={normalizeTeamsUrl(teamsUrl)} target="_blank" rel="noopener noreferrer"><Video /> Rejoindre la réunion Teams</a>
               </Button>
             )}
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <Label htmlFor="mission-meet" className="flex items-center gap-2"><Video className="size-4" /> Créer un lien Google Meet</Label>
-              <Switch id="mission-meet" checked={googleMeet} onCheckedChange={setGoogleMeet} />
-            </div>
-            {googleMeet && (
-              existing?.meetUrl ? (
+            {existing?.meetUrl && (
                 <Button variant="outline" className="w-fit" asChild>
-                  <a href={existing.meetUrl} target="_blank" rel="noopener noreferrer"><Video /> Rejoindre la réunion Google Meet</a>
+                  <a href={existing.meetUrl} target="_blank" rel="noopener noreferrer"><Video /> Rejoindre la visioconférence</a>
                 </Button>
-              ) : (
-                <p className="text-xs text-muted-foreground">Le lien sera créé à l'enregistrement et ajouté à l'invitation{toConfirm ? " une fois le RDV confirmé" : ""}.</p>
-              )
             )}
           </div>
           <div className="grid gap-2 border-t pt-5">
@@ -1221,43 +1213,6 @@ function AssignmentDialog({
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <a href={googleCalendarUrl(currentAssignment, selectedTechs)} target="_blank" rel="noreferrer">
-                <CalIcon /> Google Agenda
-              </a>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <CalIcon /> Outlook
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-popover z-50">
-                <DropdownMenuItem
-                  onClick={() => {
-                    downloadICS(currentAssignment, selectedTechs);
-                    toast.success("Fichier .ics téléchargé : ouvrez-le pour l'ajouter à Outlook");
-                  }}
-                >
-                  Outlook (application) — .ics
-                </DropdownMenuItem>
-                {!weekly && <DropdownMenuItem asChild>
-                  <a
-                    href={outlookCalendarUrl(currentAssignment, selectedTechs, "work")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Outlook Web — créer l'ordre de mission
-                  </a>
-                </DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-
-
-            <Button variant="outline" onClick={() => downloadICS(currentAssignment, selectedTechs)}>
-              <Download /> .ics
-            </Button>
             <Button variant="outline" asChild>
               <a href={mailtoUrl(currentAssignment, selectedTechs)}>
                 <Mail /> Email
