@@ -48,4 +48,4 @@
 - [x] Samedi et dimanche affichés et planifiables dans toutes les vues
 - [x] Coche verte sur toute mission validée sans « à confirmer » (étoile réservée aux missions à confirmer)
 - [x] Analyse IA des changements inhabituels (Administrateur → Changements inhabituels), super utilisateurs.
-- [ ] Invitations et PDF depuis noreply@cinemeccanica.fr (Microsoft 365) : code prêt, actif dès que cette boîte est connectée à la place du compte de Charles-Antoine MAILLARD.
+- [x] Invitations et PDF depuis noreply@cinemeccanica.fr (Microsoft 365) : boîte dédiée connectée et reconnue comme seule expéditrice possible ; 123 tests réussis, publication nécessaire pour l’activer sur le site en ligne.

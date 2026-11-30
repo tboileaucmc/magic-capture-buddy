@@ -92,20 +92,45 @@ export async function cancelOutlookEvent(eventId: string, headers: Record<string
 /** Dedicated Microsoft 365 sender; empty keeps Google active. Outlook activates only when the linked mailbox matches. */
 export const OUTLOOK_SENDER = "noreply@cinemeccanica.fr";
 
-let checked: { key: string; ok: boolean } | undefined;
+/** Every linked Microsoft mailbox, in a stable order. */
+function outlookKeys() {
+  return Object.keys(process.env)
+    .filter((name) => /^MICROSOFT_OUTLOOK_API_KEY(_\d+)?$/.test(name))
+    .sort((a, b) => a.length - b.length || a.localeCompare(b))
+    .map((name) => process.env[name])
+    .filter((key): key is string => Boolean(key));
+}
+
+const mailboxOf = new Map<string, string>();
+/** The mailbox whose owner is the sender; mailboxes already answered are never asked twice. */
+export async function pickOutlookKey(keys: string[], sender: string, headersFor: (key: string) => Record<string, string>, request: typeof fetch = fetch) {
+  for (const key of keys) {
+    const known = mailboxOf.get(key);
+    if (known !== undefined) {
+      if (known === sender.toLowerCase()) return key;
+      continue;
+    }
+    const res = await request(`${OUTLOOK_URL}/me/calendar?$select=owner`, { headers: headersFor(key) });
+    if (!res.ok) continue;
+    const cal = (await res.json()) as { owner?: { address?: string } };
+    mailboxOf.set(key, (cal.owner?.address || "").toLowerCase());
+    if (mailboxOf.get(key) === sender.toLowerCase()) return key;
+  }
+  return undefined;
+}
+
+let resolved: string | undefined;
 /** Headers for the dedicated mailbox, or undefined when Microsoft sending is not active yet. */
 export async function activeOutlookHeaders(request: typeof fetch = fetch) {
   const lovableKey = process.env["LOVABLE_API_KEY"];
-  const outlookKey = process.env["MICROSOFT_OUTLOOK_API_KEY"];
-  if (!OUTLOOK_SENDER || !lovableKey || !outlookKey) return undefined;
-  const headers = outlookHeaders(lovableKey, outlookKey);
-  if (checked?.key !== outlookKey) {
-    const res = await request(`${OUTLOOK_URL}/me/calendar?$select=owner`, { headers });
-    if (!res.ok) await fail(res, "Compte Microsoft");
-    const cal = (await res.json()) as { owner?: { address?: string } };
-    checked = { key: outlookKey, ok: cal.owner?.address?.toLowerCase() === OUTLOOK_SENDER.toLowerCase() };
-  }
-  return checked.ok ? headers : undefined;
+  if (!OUTLOOK_SENDER || !lovableKey) return undefined;
+  const keys = outlookKeys();
+  if (!keys.length) return undefined;
+  if (resolved && keys.includes(resolved)) return outlookHeaders(lovableKey, resolved);
+  const key = await pickOutlookKey(keys, OUTLOOK_SENDER, (k) => outlookHeaders(lovableKey, k), request);
+  if (!key) return undefined;
+  resolved = key;
+  return outlookHeaders(lovableKey, key);
 }
 
 /** Sends the weekly PDF from the dedicated mailbox, recipients in Bcc. */
