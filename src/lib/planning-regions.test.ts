@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterPlanningTechnicians, technicianSection } from "./planning-regions";
+import { filterPlanningTechnicians, technicianSection, insertPlanningTechnician, type TechnicianGroup } from "./planning-regions";
 
 const technicians = [
   { name: "VANDENDRIESCH Alain" },
@@ -31,4 +31,28 @@ test("accented and alternate first names preserve the existing boundaries", () =
   assert.equal(technicianSection("Éric Gernigon"), "west");
   assert.equal(technicianSection("Mickaël David"), "paris");
   assert.deepEqual(filterPlanningTechnicians([], "support"), []);
+});
+
+for (const group of ["bureau", "west", "east", "paris", "support"] as const satisfies readonly TechnicianGroup[]) {
+  test(`a new technician is placed at the end of the selected ${group} section`, () => {
+    const added = { name: "Nouveau technicien" };
+    const updated = insertPlanningTechnician(technicians, added, group);
+    const members = filterPlanningTechnicians(updated, group);
+    assert.equal(members.at(-1), added);
+    assert.deepEqual(updated.filter((t) => t !== added), technicians);
+    for (const other of ["bureau", "west", "east", "paris", "support"] as const) {
+      if (other !== group) assert.deepEqual(filterPlanningTechnicians(updated, other), filterPlanningTechnicians(technicians, other));
+    }
+  });
+}
+
+test("successive additions preserve both technicians in the selected region", () => {
+  const first = { name: "Premier ajout" };
+  const second = { name: "Deuxième ajout" };
+  const updated = insertPlanningTechnician(insertPlanningTechnician(technicians, first, "west"), second, "west");
+  assert.deepEqual(filterPlanningTechnicians(updated, "west").slice(-2), [first, second]);
+});
+
+test("a missing section is rejected instead of putting the technician in support", () => {
+  assert.throws(() => insertPlanningTechnician([{ name: "BRABANT François" }], { name: "Nouveau" }, "east"), /introuvable/);
 });

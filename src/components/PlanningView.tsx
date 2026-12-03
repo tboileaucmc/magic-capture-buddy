@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2, Calendar as CalIcon, Mail, MapPin, Link as LinkIcon, Paperclip, ChevronLeft, ChevronRight, ChevronDown, Shield, Tags, History, Star, CheckCircle2, Sun, Moon, Pencil, Video, Repeat, Copy, FileText, Users, Clock, Home, Hourglass } from "lucide-react";
 import { copyMission, duplicateWeek } from "@/lib/planning-duplicate";
 import { missionHours, endHalfAfterTimeChange, startHalfFromTime } from "@/lib/planning-hours";
-import { PLANNING_GROUPS, filterPlanningTechnicians, technicianSection, type PlanningGroup } from "@/lib/planning-regions";
+import { PLANNING_GROUPS, filterPlanningTechnicians, technicianSection, type PlanningGroup, type TechnicianGroup } from "@/lib/planning-regions";
 import { deleteMissionDays, missionDates, persistDeletedMissionDays, splitMissionDays } from "@/lib/planning-week-edit";
 import { planningValuesEqual } from "@/lib/planning-delta";
 import { MissionDaysDialog } from "@/components/MissionDaysDialog";
@@ -690,8 +690,9 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
       <AddTechnicianDialog
         open={techDialog}
         onOpenChange={setTechDialog}
-        onAdd={async (name, email) => {
-          try { await addTechnician({ id: uid(), name, email }); } catch { return; }
+        onAdd={async (name, email, group) => {
+          await addTechnician({ id: uid(), name, email }, group);
+          setGroupFilter("all");
           setTechDialog(false);
           toast.success("Technicien ajouté");
         }}
@@ -1306,10 +1307,12 @@ function AddTechnicianDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onAdd: (name: string, email: string) => void;
+  onAdd: (name: string, email: string, group: TechnicianGroup) => Promise<void>;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [group, setGroup] = useState<TechnicianGroup | "">("");
+  const [saving, setSaving] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -1325,13 +1328,30 @@ function AddTechnicianDialog({
             <Label>Email</Label>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
           </div>
+          <div className="grid gap-2">
+            <Label htmlFor="technician-group">Groupe</Label>
+            <Select value={group} onValueChange={(value) => {
+              if (value === "bureau" || value === "west" || value === "east" || value === "paris" || value === "support") setGroup(value);
+            }} disabled={saving}>
+              <SelectTrigger id="technician-group"><SelectValue placeholder="Choisir un groupe" /></SelectTrigger>
+              <SelectContent>
+                {(["bureau", "west", "east", "paris", "support"] as const).map((key) => <SelectItem key={key} value={key}>{PLANNING_GROUPS[key]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <DialogFooter>
-          <Button onClick={() => {
+          <Button disabled={saving} onClick={async () => {
             if (!name.trim() || !email.trim()) { toast.error("Nom et email requis"); return; }
-            onAdd(name.trim(), email.trim());
-            setName(""); setEmail("");
-          }}>Ajouter</Button>
+            if (!group) { toast.error("Choisissez un groupe pour le technicien"); return; }
+            setSaving(true);
+            try {
+              await onAdd(name.trim(), email.trim(), group);
+              setName(""); setEmail(""); setGroup("");
+            } catch {
+              // The planning store reports the error; keep the draft available for retry.
+            } finally { setSaving(false); }
+          }}>{saving ? "Ajout…" : "Ajouter"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

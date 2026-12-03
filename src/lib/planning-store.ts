@@ -6,6 +6,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { planningDelta } from "./planning-delta";
 import { saveMeetingAssignment, deleteMeetingAssignment } from "./planning-recurrence";
 import { replaceSplitMission } from "./planning-week-edit";
+import { insertPlanningTechnician, type TechnicianGroup } from "./planning-regions";
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_TECHNICIANS,
@@ -108,7 +109,7 @@ export function usePlanning() {
 
   const upsertAssignment = useCallback((a: Assignment) => mutate((d) => ({ ...d, assignments: saveMeetingAssignment(d.assignments, a) })), [mutate]);
   const deleteAssignment = useCallback((target: Assignment) => mutate((d) => ({ ...d, assignments: deleteMeetingAssignment(d.assignments, target) })), [mutate]);
-  const addTechnician = useCallback((t: Technician) => mutate((d) => ({ ...d, technicians: [...d.technicians, t] })), [mutate]);
+  const addTechnician = useCallback((t: Technician, group: TechnicianGroup) => mutate((d) => ({ ...d, technicians: insertPlanningTechnician(d.technicians, t, group) })), [mutate]);
   const updateTechnician = useCallback((t: Technician) => mutate((d) => ({ ...d, technicians: d.technicians.map((x) => x.id === t.id ? t : x) })), [mutate]);
   const removeTechnician = useCallback((id: string) => mutate((d) => ({ ...d,
     technicians: d.technicians.filter((t) => t.id !== id),
