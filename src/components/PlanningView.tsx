@@ -23,6 +23,7 @@ import { supportTechnicianIds, isSupportOnly } from "@/lib/planning-support";
 import { CinemaAddressSuggestions } from "@/components/CinemaAddressSuggestions";
 import { PlanningDateInput } from "@/components/PlanningDateInput";
 import { frenchHolidayName, planningDayKind } from "@/lib/planning-day";
+import { isLeaveCategory, leaveTitle, leaveTypeFromMission, type LeaveType } from "@/lib/planning-leave";
 import { ATTACHMENT_ACCEPT, ATTACHMENT_LIMIT_MESSAGE, MAX_MISSION_ATTACHMENT_BYTES, assertAttachmentTotal, attachmentTotalSize, attachmentMimeType } from "@/lib/planning-attachments";
 import { MissionAttachments } from "@/components/MissionAttachments";
 import { supabase } from "@/integrations/supabase/client";
@@ -766,12 +767,15 @@ function AssignmentDialog({
   );
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? categories[0]?.id ?? "");
   const isNoc = categories.find((c) => c.id === categoryId)?.label.trim().toUpperCase() === "NOC";
+  const categoryLabel = categories.find((c) => c.id === categoryId)?.label;
+  const isLeave = isLeaveCategory(categoryLabel);
   const titlePrefill = (label?: string) =>
     label === "Affaires" ? "AFF " : label === "Maintenance" ? "Maintenance " : label?.trim().toUpperCase() === "NOC" ? "SUPPORT" : "";
   const initialCategory = categories.find((c) => c.id === (existing?.categoryId ?? categories[0]?.id));
   const initialPrefill = existing?.title ? "" : titlePrefill(initialCategory?.label);
   const [title, setTitle] = useState(existing?.title ?? initialPrefill);
   const [lastPrefill, setLastPrefill] = useState(initialPrefill);
+  const [leaveType, setLeaveType] = useState<LeaveType | "">(existing ? leaveTypeFromMission(existing) : "");
   const [addressSuggestionsActive, setAddressSuggestionsActive] = useState(false);
   const [address, setAddress] = useState(existing?.address ?? "");
   const [startTime, setStartTime] = useState(existing?.startTime ?? defaultStart);
@@ -909,8 +913,9 @@ function AssignmentDialog({
       toast.error("Saisissez un lien de réunion Microsoft Teams valide (https://…)");
       return;
     }
-    if (!title.trim()) {
-      toast.error("Le titre est obligatoire");
+    const missionTitle = isLeave ? (leaveType ? leaveTitle(leaveType) : "") : title.trim();
+    if (!missionTitle) {
+      toast.error(isLeave ? "Cochez CP ou RTT pour enregistrer le congé" : "Le titre est obligatoire");
       return;
     }
     if (technicianIds.length === 0) {
@@ -931,7 +936,7 @@ function AssignmentDialog({
       endHalf: missionEndISO !== startISO || missionEndHalf !== startHalfVal ? missionEndHalf : undefined,
       recurrence: weekly ? "weekly" : undefined,
       categoryId,
-      title: title.trim(),
+      title: missionTitle,
       address: address.trim(),
       startTime: missionStartTime,
       endTime: missionEndTime,
@@ -943,6 +948,7 @@ function AssignmentDialog({
       meetUrl: existing?.meetUrl,
       toConfirm: toConfirm || undefined,
       remote: isNoc && remote ? true : undefined,
+      leaveType: isLeave ? leaveType || undefined : undefined,
       confirmed: toConfirm ? undefined : true,
       sequence: existing && !isCopy ? (existing.sequence ?? 0) + 1 : 0,
       attachments,
@@ -963,7 +969,7 @@ function AssignmentDialog({
     endHalf: missionEndHalf,
     recurrence: weekly ? "weekly" : undefined,
     categoryId,
-    title: title || "Mission",
+    title: isLeave ? (leaveType ? leaveTitle(leaveType) : "Congé") : title || "Mission",
     address,
     startTime: missionStartTime,
     endTime: missionEndTime,
@@ -975,6 +981,7 @@ function AssignmentDialog({
     googleMeet,
     toConfirm,
     remote: isNoc && remote ? true : undefined,
+    leaveType: isLeave ? leaveType || undefined : undefined,
     attachments,
   };
 
@@ -1004,10 +1011,27 @@ function AssignmentDialog({
                 <Checkbox checked={toConfirm} onCheckedChange={(v) => setToConfirm(v === true)} className="mt-0.5" />
                 <span className="space-y-1"><strong>À confirmer</strong><span className="block text-xs text-muted-foreground">Invitation sans adresse ni détails jusqu’à confirmation.</span></span>
               </label>
-          <div className="grid gap-2">
-            <Label htmlFor="mission-title">Intitulé / Affaire</Label>
-            <Input id="mission-title" value={title} onChange={(e) => { setTitle(e.target.value); setAddressSuggestionsActive(true); }} maxLength={120} placeholder="Ex : Cinéma Pathé Beaugrenelle Paris" />
-          </div>
+          {isLeave ? (
+            <div className="grid gap-2">
+              <Label>Congé</Label>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={leaveType === "CP"} onCheckedChange={(v) => setLeaveType(v === true ? "CP" : "")} />
+                  CP
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={leaveType === "RTT"} onCheckedChange={(v) => setLeaveType(v === true ? "RTT" : "")} />
+                  RTT
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground">Cochez CP ou RTT : c’est ce qui s’affichera dans le planning et dans l’invitation.</p>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Label htmlFor="mission-title">Intitulé / Affaire</Label>
+              <Input id="mission-title" value={title} onChange={(e) => { setTitle(e.target.value); setAddressSuggestionsActive(true); }} maxLength={120} placeholder="Ex : Cinéma Pathé Beaugrenelle Paris" />
+            </div>
+          )}
 
           <div className="grid gap-2">
             <Label htmlFor="mission-address" className="flex items-center gap-1"><MapPin className="size-3.5" /> Adresse / Lieu</Label>
