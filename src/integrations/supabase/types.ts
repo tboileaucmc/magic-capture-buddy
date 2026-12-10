@@ -303,6 +303,14 @@ export type Database = {
           before_mission: Json
         }[]
       }
+      planning_session_active: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      planning_session_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       read_planning_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: Json
