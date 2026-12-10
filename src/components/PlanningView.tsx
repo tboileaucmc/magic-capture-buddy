@@ -916,7 +916,7 @@ function AssignmentDialog({
     }
     const missionTitle = isLeave ? (leaveType ? leaveTitle(leaveType) : "") : title.trim();
     if (!missionTitle) {
-      toast.error(isLeave ? "Cochez CP ou RTT pour enregistrer le congé" : "Le titre est obligatoire");
+      toast.error(isLeave ? "Cochez CP, RTT ou Congés exceptionnels pour enregistrer le congé" : "Le titre est obligatoire");
       return;
     }
     if (technicianIds.length === 0) {
@@ -1024,8 +1024,12 @@ function AssignmentDialog({
                   <Checkbox checked={leaveType === "RTT"} onCheckedChange={(v) => setLeaveType(v === true ? "RTT" : "")} />
                   RTT
                 </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={leaveType === "EXCEPTIONNEL"} onCheckedChange={(v) => setLeaveType(v === true ? "EXCEPTIONNEL" : "")} />
+                  Congés exceptionnels
+                </label>
               </div>
-              <p className="text-xs text-muted-foreground">Cochez CP ou RTT : c’est ce qui s’affichera dans le planning et dans l’invitation.</p>
+              <p className="text-xs text-muted-foreground">Cochez CP, RTT ou Congés exceptionnels : c’est ce qui s’affichera dans le planning et dans l’invitation.</p>
             </div>
           ) : (
             <div className="grid gap-2">

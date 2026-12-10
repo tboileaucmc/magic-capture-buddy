@@ -55,8 +55,8 @@ export type Assignment = {
   toConfirm?: boolean;
   /** NOC en télétravail : icône maison dans le planning. */
   remote?: boolean;
-  /** Rubrique Congé : congé payé ou récupération de temps de travail. */
-  leaveType?: "CP" | "RTT";
+  /** Rubrique Congé : congé payé, RTT ou congés exceptionnels. */
+  leaveType?: "CP" | "RTT" | "EXCEPTIONNEL";
   /** RDV confirmé après une période « à confirmer » : signalé par une coche verte. */
   confirmed?: boolean;
   /** Version de l'événement agenda (incrémentée pour remplacer l'événement existant). */
