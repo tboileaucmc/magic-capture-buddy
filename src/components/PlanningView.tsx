@@ -34,7 +34,7 @@ import { acceptedCalendarResult, CalendarForbiddenError, missionNeedsCalendar, s
 import type { Assignment, HalfDay } from "@/lib/planning-types";
 import { assignmentOccursOn, nextWeeklyDate, meetingOccurrence } from "@/lib/planning-recurrence";
 import { storeAttachmentFiles } from "@/lib/attachment-files";
-import { googlePayload, mailtoUrl, normalizeTeamsUrl } from "@/lib/calendar-export";
+import { googlePayload, mailtoUrl, normalizeTeamsUrl, safeMissionLink } from "@/lib/calendar-export";
 import { sendMissionToCalendar, cancelMissionInCalendar } from "@/lib/google-calendar.functions";
 import type { Technician as Tech } from "@/lib/planning-types";
 
@@ -316,7 +316,7 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {canEdit && <BroadcastDialog open={adminDialog === "broadcast"} onOpenChange={(open) => setAdminDialog(open ? "broadcast" : null)} />}
+            {canEdit && <BroadcastDialog canManage={isAdmin} open={adminDialog === "broadcast"} onOpenChange={(open) => setAdminDialog(open ? "broadcast" : null)} />}
             {isAdmin && <UsersDialog open={adminDialog === "users"} onOpenChange={(open) => setAdminDialog(open ? "users" : null)} />}
             {isAdmin && <SupportHistoryDialog open={adminDialog === "history"} onOpenChange={(open) => setAdminDialog(open ? "history" : null)} />}
             {isAdmin && <PlanningUsageDialog light={light} open={adminDialog === "usage"} onOpenChange={(open) => setAdminDialog(open ? "usage" : null)} />}
@@ -914,6 +914,10 @@ function AssignmentDialog({
       toast.error("Saisissez un lien de réunion Microsoft Teams valide (https://…)");
       return;
     }
+    if (link.trim() && !safeMissionLink(link)) {
+      toast.error("Lien utile invalide : utilisez une adresse commençant par https://");
+      return;
+    }
     const missionTitle = isLeave ? (leaveType ? leaveTitle(leaveType) : "") : title.trim();
     if (!missionTitle) {
       toast.error(isLeave ? "Cochez CP, RTT ou Congés exceptionnels pour enregistrer le congé" : "Le titre est obligatoire");
@@ -1212,9 +1216,9 @@ function AssignmentDialog({
                 <a href={normalizeTeamsUrl(teamsUrl)} target="_blank" rel="noopener noreferrer"><Video /> Rejoindre la réunion Teams</a>
               </Button>
             )}
-            {existing?.meetUrl && (
+            {existing?.meetUrl && safeMissionLink(existing.meetUrl) && (
                 <Button variant="outline" className="w-fit" asChild>
-                  <a href={existing.meetUrl} target="_blank" rel="noopener noreferrer"><Video /> {normalizeTeamsUrl(existing.meetUrl) ? "Rejoindre la réunion Teams" : "Rejoindre la visioconférence"}</a>
+                  <a href={safeMissionLink(existing.meetUrl)} target="_blank" rel="noopener noreferrer"><Video /> {normalizeTeamsUrl(existing.meetUrl) ? "Rejoindre la réunion Teams" : "Rejoindre la visioconférence"}</a>
                 </Button>
             )}
           </div>

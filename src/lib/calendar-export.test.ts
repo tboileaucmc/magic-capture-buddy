@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildDescription, buildHtmlDescription, buildICS, googlePayload, normalizeTeamsUrl } from "./calendar-export";
+import { buildDescription, buildHtmlDescription, buildICS, googlePayload, invitationDescription, normalizeTeamsUrl, safeMissionLink } from "./calendar-export";
 import type { Assignment } from "./planning-types";
 
 const teamsUrl = "https://teams.microsoft.com/l/meetup-join/mission?context=test";
@@ -15,7 +15,7 @@ it("uses the public Waze launch page in every invitation format", () => {
   assert.ok(buildDescription(a).includes(url));
   assert.ok(buildHtmlDescription(a).includes(`href="${url}"`));
   assert.ok(buildICS(a, []).includes(url));
-  assert.ok(googlePayload(a, []).description.includes(url));
+  assert.ok(invitationDescription(googlePayload(a, []).details).includes(url));
   assert.ok(!buildDescription({ ...a, toConfirm: true }).includes(url));
 });
 
@@ -51,14 +51,14 @@ describe("Liens de réunion Teams", () => {
     assert.ok(buildDescription(mission).includes(teamsUrl));
     assert.ok(buildICS(mission, []).includes(teamsUrl));
     assert.ok(buildHtmlDescription(mission).includes(`href="${teamsUrl}"`));
-    assert.ok(googlePayload(mission, []).description.includes(teamsUrl));
+    assert.ok(invitationDescription(googlePayload(mission, []).details).includes(teamsUrl));
   });
   it("masque le lien Teams dans tous les exports lorsque la mission est à confirmer", () => {
     const provisional = { ...mission, toConfirm: true };
     assert.ok(!buildDescription(provisional).includes(teamsUrl));
     assert.ok(!buildICS(provisional, []).includes(teamsUrl));
     assert.ok(!buildHtmlDescription(provisional).includes(teamsUrl));
-    assert.ok(!googlePayload(provisional, []).description.includes(teamsUrl));
+    assert.ok(!invitationDescription(googlePayload(provisional, []).details).includes(teamsUrl));
   });
 });
 it("télétravail visible dans la notification", () => {
@@ -77,4 +77,20 @@ it("transmet les prénoms et noms aux invités sans changer leurs adresses", () 
     { email: "eric@example.com", displayName: "Eric GERNIGON" },
     { email: "victor@example.com", displayName: "Victor CUNHA" },
   ]);
+});
+
+describe("lien utile des invitations", () => {
+  it("n'accepte que des destinations https sans identifiants", () => {
+    assert.equal(safeMissionLink("https://exemple.fr/doc"), "https://exemple.fr/doc");
+    for (const bad of ["http://exemple.fr", "javascript:alert(1)", "data:text/html,x", "www.exemple.fr", "https://user:pw@exemple.fr"]) assert.equal(safeMissionLink(bad), undefined);
+  });
+  it("affiche le site de destination et retire les liens non sûrs", () => {
+    assert.ok(buildHtmlDescription({ ...mission, link: "https://exemple.fr/doc" }).includes('<a href="https://exemple.fr/doc">Lien utile</a> (exemple.fr)'));
+    assert.ok(!buildHtmlDescription({ ...mission, link: "javascript:alert(1)" }).includes("Lien utile"));
+  });
+  it("échappe le texte saisi dans l'invitation rendue côté serveur", () => {
+    const html = invitationDescription({ title: '<img src=x onerror=1>', address: '"><a href="https://mal.fr">x</a>', notes: "<script>1</script>", toConfirm: false, remote: false }, [{ name: "<b>f</b>.pdf" }]);
+    assert.ok(!/<img|<script|<a href="https:\/\/mal\.fr"|<b>f/.test(html));
+    assert.equal(Object.hasOwn(googlePayload(mission, []), "description"), false);
+  });
 });

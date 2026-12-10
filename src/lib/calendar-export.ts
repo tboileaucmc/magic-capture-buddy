@@ -66,7 +66,8 @@ export function buildDescription(input: Assignment): string {
     lines.push(`Waze: ${wazeInvitationUrl(a.address)}`);
   }
   if (a.notes) lines.push("", a.notes);
-  if (a.link) lines.push("", `Lien: ${a.link}`);
+  const link = a.link ? safeMissionLink(a.link) : undefined;
+  if (link) lines.push("", `Lien: ${link}`);
   const teamsUrl = normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "");
   if (teamsUrl) lines.push("", `Réunion Teams : ${teamsUrl}`);
   if (a.attachments?.length) {
@@ -203,7 +204,11 @@ export function googlePayload(input: Assignment, techs: Technician[]) {
       : undefined,
     title: `${input.toConfirm ? "⏳" : "🎬"} ${a.title}`,
     location: a.address,
-    description: buildHtmlDescription(input),
+    // Raw fields only: the server renders and escapes the invitation text itself.
+    details: {
+      title: input.title, address: input.address, notes: input.notes, link: input.link,
+      teamsUrl: input.teamsUrl, meetUrl: input.meetUrl, toConfirm: Boolean(input.toConfirm), remote: Boolean(input.remote),
+    },
     start: `${a.dateISO}T${a.startTime || "08:00"}`,
     end: `${a.endDateISO ?? a.dateISO}T${a.endTime || "17:00"}`,
     attendees: techs.filter((t) => /.+@.+\..+/.test(t.email)).map((t) => ({ email: t.email, displayName: invitationGuestName(t.name) })),
@@ -215,7 +220,25 @@ export function googlePayload(input: Assignment, techs: Technician[]) {
   };
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Mission links must be plain https destinations; anything else is dropped from invitations. */
+export function safeMissionLink(value: string): string | undefined {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+export type InvitationDetails = Pick<Assignment, "title" | "address" | "notes" | "link" | "teamsUrl" | "meetUrl" | "toConfirm" | "remote">;
+
+/** Server-side rendering of the invitation text from raw mission fields. */
+export function invitationDescription(details: InvitationDetails, attachments: { name: string }[] = []): string {
+  return buildHtmlDescription({ ...details, attachments } as unknown as Assignment);
+}
 
 /** Invitation concise : destinations masquées derrière des libellés, sans doublon d'itinéraire. */
 export function buildHtmlDescription(input: Assignment): string {
@@ -231,9 +254,11 @@ export function buildHtmlDescription(input: Assignment): string {
     parts.push(`<br>🚗 <a href="${wazeInvitationUrl(a.address)}">Itinéraire Waze</a>`);
   }
   if (a.notes && !input.toConfirm) parts.push(`<br><br>📝 <b>Notes :</b><br>${esc(a.notes).replace(/\n/g, "<br>")}`);
-  if (a.link) parts.push(`<br><br>🔗 <a href="${esc(a.link).replace(/"/g, "&quot;")}">Lien utile</a>`);
+  // The destination site is shown next to the label so recipients see where the link leads.
+  const link = a.link ? safeMissionLink(a.link) : undefined;
+  if (link) parts.push(`<br><br>🔗 <a href="${esc(link)}">Lien utile</a> (${esc(new URL(link).hostname)})`);
   const teamsUrl = normalizeTeamsUrl(a.teamsUrl || a.meetUrl || "");
-  if (teamsUrl) parts.push(`<br><br>💻 <a href="${esc(teamsUrl).replace(/"/g, "&quot;")}">Rejoindre Teams</a>`);
+  if (teamsUrl) parts.push(`<br><br>💻 <a href="${esc(teamsUrl)}">Rejoindre Teams</a>`);
   if (a.attachments?.length) parts.push(`<br><br>📎 <b>Documents joints :</b> ${a.attachments.map((f) => esc(f.name)).join(", ")}`);
   parts.push(`<br><br>Bonne mission et merci ! 🙌<br><i>— L'équipe Planning Cinemeccanica</i>`);
   return parts.join("");

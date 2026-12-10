@@ -34,6 +34,7 @@
 - Resolve category-specific hours through planning-hours for consistent form, saved mission and exports.
 - Split finite multi-day missions into ordinary assignments per selected technician/date; retain the original event ID once, await Calendar updates and replace planning in one mutation to avoid overlapping days.
 <!-- LOVABLE:END -->
-- Invitation attendees: @cinemeccanica.fr only, enforced in the server schema for all roles.
-- Attachment contents live in mission_attachment_files; planning keeps {name,type,fileId,size} refs, loaded by ID when sending — keeps the shared row small.
-- Leave balances: store entered number + date; derive the remainder from planned leave, never decrement on save.
+- Invitations: server renders HTML from raw fields; attendees = stored-planning technicians @cinemeccanica.fr; links https via safeMissionLink.
+- broadcast_list: admin-only, company addresses (DB trigger).
+- Attachment contents live in mission_attachment_files; planning keeps {name,type,fileId,size} refs.
+- Leave balances: store number + date; derive remainder from planned leave.

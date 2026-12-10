@@ -34,3 +34,17 @@ export async function assertCanEditMission(
     if (a && a.technicianIds.some((id) => !support.has(id))) deny();
   }
 }
+
+/** Invitations only reach technicians listed in the shared planning, never free-form mailboxes. */
+export function outsidePlanningAttendees(technicians: { email: string }[], attendees: string[]) {
+  const roster = new Set(technicians.map((t) => t.email.trim().toLowerCase()));
+  return attendees.filter((e) => !roster.has(e.trim().toLowerCase()));
+}
+
+export async function assertPlanningAttendees(supabase: SupabaseClient, attendees: string[]) {
+  if (attendees.length === 0) return;
+  const { data: row, error } = await supabase.from("planning_state").select("technicians:data->technicians").eq("id", "main").maybeSingle();
+  if (error) throw new Error(error.message);
+  const technicians = ((row as { technicians?: Tech[] } | null)?.technicians ?? []) as Tech[];
+  if (outsidePlanningAttendees(technicians, attendees).length) throw new Error("Invitation limitée aux techniciens du planning");
+}

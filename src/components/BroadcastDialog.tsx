@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 
 
 /** Liste de diffusion (mémorisée sur ce poste) + bouton d'envoi du planning PDF. */
-export function BroadcastDialog({ open: controlledOpen, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
+export function BroadcastDialog({ open: controlledOpen, onOpenChange, canManage = false }: { open?: boolean; onOpenChange?: (open: boolean) => void; canManage?: boolean } = {}) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
   const setOpen = onOpenChange ?? setLocalOpen;
@@ -31,7 +31,7 @@ export function BroadcastDialog({ open: controlledOpen, onOpenChange }: { open?:
 
   const add = () => {
     const e = input.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast.error("Adresse e-mail invalide"); return; }
+    if (!/^[^\s@<>,;"]+@cinemeccanica\.fr$/.test(e)) { toast.error("Seules les adresses @cinemeccanica.fr peuvent recevoir le planning"); return; }
     if (emails.includes(e)) { toast.error("Adresse déjà dans la liste"); return; }
     persist([...emails, e]); setInput("");
   };
@@ -45,18 +45,18 @@ export function BroadcastDialog({ open: controlledOpen, onOpenChange }: { open?:
             <DialogTitle>Envoyer le planning</DialogTitle>
             <DialogDescription>Le planning des 2 semaines à venir part en PDF depuis planning.cinemeccanica@gmail.com. Cette liste reçoit aussi l'envoi automatique chaque jeudi à 14h.</DialogDescription>
           </DialogHeader>
-          <div className="flex gap-2">
-            <Input placeholder="adresse@exemple.fr" value={input} onChange={(e) => setInput(e.target.value)}
+          {canManage ? <div className="flex gap-2">
+            <Input placeholder="prenom.nom@cinemeccanica.fr" value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
             <Button onClick={add} variant="outline"><Plus /> Ajouter</Button>
-          </div>
+          </div> : <p className="text-sm text-muted-foreground">Seuls les super administrateurs peuvent modifier cette liste.</p>}
           <ul className="max-h-60 space-y-1 overflow-auto">
             {emails.length === 0 && <li className="text-sm text-muted-foreground">Aucune adresse pour l'instant.</li>}
             {emails.map((e) => (
               <li key={e} className="flex items-center justify-between rounded border px-2 py-1 text-sm">
                 {e}
-                <button type="button" aria-label={`Retirer ${e}`} className="text-muted-foreground hover:text-destructive"
-                  onClick={() => persist(emails.filter((x) => x !== e))}><X className="size-4" /></button>
+                {canManage && <button type="button" aria-label={`Retirer ${e}`} className="text-muted-foreground hover:text-destructive"
+                  onClick={() => persist(emails.filter((x) => x !== e))}><X className="size-4" /></button>}
               </li>
             ))}
           </ul>

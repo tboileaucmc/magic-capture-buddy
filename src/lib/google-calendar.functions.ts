@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAttachmentTotal, MAX_MISSION_ATTACHMENT_BYTES } from "./planning-attachments";
+import { invitationDescription, safeMissionLink } from "./calendar-export";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 const occurrenceSchema = z.object({
@@ -17,7 +18,17 @@ const schema = z.object({
   id: z.string().min(1).max(200),
   title: z.string().min(1).max(500),
   location: z.string().max(1000),
-  description: z.string().max(8000),
+  // The invitation text is rendered on the server from these raw fields, never accepted as markup.
+  details: z.object({
+    title: z.string().max(500),
+    address: z.string().max(1000),
+    notes: z.string().max(6000).optional(),
+    link: z.string().max(500).optional().refine((v) => !v || Boolean(safeMissionLink(v)), "Lien utile invalide : utilisez une adresse commençant par https://"),
+    teamsUrl: z.string().max(2000).optional(),
+    meetUrl: z.string().max(2000).optional(),
+    toConfirm: z.boolean().default(false),
+    remote: z.boolean().default(false),
+  }),
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   attendees: z.array(z.union([
@@ -129,11 +140,12 @@ export const sendMissionToCalendar = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     const mission = schema.parse(d);
     assertAttachmentTotal(mission.attachments);
-    return mission;
+    return { ...mission, description: invitationDescription(mission.details, mission.attachments) };
   })
   .handler(async ({ data, context }) => {
-    const { assertCanEditMission } = await import("./roles.server");
+    const { assertCanEditMission, assertPlanningAttendees } = await import("./roles.server");
     await assertCanEditMission(context.supabase, context.userId, { attendees: data.attendees.map((guest) => guest.email), missionId: data.id });
+    await assertPlanningAttendees(context.supabase, data.attendees.map((guest) => guest.email));
     const { loadAttachmentFiles } = await import("./attachment-files.server");
     const files = await loadAttachmentFiles(context.supabase, data.attachments);
     if (data.occurrence) {

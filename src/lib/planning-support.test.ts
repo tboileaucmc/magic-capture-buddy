@@ -33,3 +33,10 @@ test("Admin support cannot manage unassigned or non-support missions", () => {
   assert.equal(isSupportOnly(["unknown"], support), false);
 });
 
+
+test("les invitations ne visent que les techniciens du planning", async () => {
+  const { outsidePlanningAttendees } = await import("./roles.server");
+  const roster = [{ email: "Alain@cinemeccanica.fr" }];
+  assert.deepEqual(outsidePlanningAttendees(roster, ["alain@cinemeccanica.fr"]), []);
+  assert.deepEqual(outsidePlanningAttendees(roster, ["direction@cinemeccanica.fr"]), ["direction@cinemeccanica.fr"]);
+});
