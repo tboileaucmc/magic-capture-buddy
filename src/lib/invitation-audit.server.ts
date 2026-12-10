@@ -7,7 +7,7 @@ export async function beginInvitationAudit(userId: string, mission: {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("invitation_sends").insert({
     user_id: userId, mission_id: mission.id, mission_title: mission.title,
-    mission_start: mission.start, mission_end: mission.end, recipients: mission.attendees as unknown as Json,
+    mission_start: mission.start, mission_end: mission.end, recipients: mission.attendees as unknown as NonNullable<Json>,
   }).select("id").single();
   if (error || !data) throw new Error("Journal des invitations indisponible : aucun envoi effectué");
   return data.id;

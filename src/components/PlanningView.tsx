@@ -431,7 +431,7 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
                   <td className="sticky left-0 z-10 border-b border-r bg-card p-2">
                     <div className="planning-technician grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between">
                       <div className="min-w-0 break-words">
-                        <TechnicianProfileDialog technicianId={t.id} name={t.name} light={light} readOnly={!isAdmin} />
+                        <TechnicianProfileDialog technicianId={t.id} name={t.name} light={light} readOnly={!isAdmin} assignments={data.assignments} categories={data.categories} />
                         {canEdit && <div className="hidden text-xs text-muted-foreground sm:block">{t.email}</div>}
                       </div>
                       {canEdit && (

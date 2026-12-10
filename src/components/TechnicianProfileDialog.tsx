@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { threeCxCallUrl } from "@/lib/3cx";
+import { plannedLeaveDays, remainingLeaveDays } from "@/lib/planning-leave-balance";
+import type { Assignment, Category } from "@/lib/planning-types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -12,6 +14,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 type Trainings = { barco1?: boolean; barco2?: boolean; christie?: boolean; dolby?: boolean; habElec?: boolean; cacesNacelle?: boolean };
 type Item = { name: string; sn: string };
+type LeaveBalance = { days: string; since: string; saved: string };
+
+const EMPTY_BALANCE: LeaveBalance = { days: "", since: "", saved: "" };
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const parseDays = (value: string) => {
+  const n = Number(value.replace(",", "."));
+  return value.trim() && Number.isFinite(n) && n >= 0 && n <= 999 ? n : null;
+};
+const formatDays = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
 const TRAINING_GROUPS: Array<{ label: string; items: Array<[keyof Trainings, string]> }> = [
   { label: "Projecteur", items: [["barco1", "Barco niveau 1"], ["barco2", "Barco niveau 2"], ["christie", "Christie"]] },
@@ -20,7 +34,7 @@ const TRAINING_GROUPS: Array<{ label: string; items: Array<[keyof Trainings, str
 ];
 
 /** Fiche technicien : modifiable par les super utilisateurs, consultable (avec appels) par les autres. */
-export function TechnicianProfileDialog({ technicianId, name, light, readOnly = false }: { technicianId: string; name: string; light: boolean; readOnly?: boolean }) {
+export function TechnicianProfileDialog({ technicianId, name, light, readOnly = false, assignments = [], categories = [] }: { technicianId: string; name: string; light: boolean; readOnly?: boolean; assignments?: Assignment[]; categories?: Category[] }) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");
   const [ext3cx, setExt3cx] = useState("");
@@ -31,6 +45,8 @@ export function TechnicianProfileDialog({ technicianId, name, light, readOnly = 
   const [fuelCard, setFuelCard] = useState("");
   const [trainings, setTrainings] = useState<Trainings>({});
   const [equipment, setEquipment] = useState<Item[]>([]);
+  const [cp, setCp] = useState<LeaveBalance>(EMPTY_BALANCE);
+  const [rtt, setRtt] = useState<LeaveBalance>(EMPTY_BALANCE);
   const extensionCallUrl = threeCxCallUrl(ext3cx);
 
   useEffect(() => {
@@ -38,7 +54,7 @@ export function TechnicianProfileDialog({ technicianId, name, light, readOnly = 
     void (async () => {
       const { data: result, error } = await supabase.rpc("get_technician_profile", { _technician_id: technicianId });
       if (error) return toast.error(error.message);
-      const data = result as { phone?: string; extension_3cx?: string; btp_card?: string; vehicle?: string; plate?: string; last_ct?: string; fuel_card?: string; trainings?: Trainings; equipment?: Item[] } | null;
+      const data = result as { phone?: string; extension_3cx?: string; btp_card?: string; vehicle?: string; plate?: string; last_ct?: string; fuel_card?: string; trainings?: Trainings; equipment?: Item[]; cp_days?: number | null; rtt_days?: number | null; cp_since?: string | null; rtt_since?: string | null } | null;
       setPhone(data?.phone ?? "");
       setExt3cx(data?.extension_3cx ?? "");
       setBtpCard(data?.btp_card ?? "");
@@ -48,11 +64,22 @@ export function TechnicianProfileDialog({ technicianId, name, light, readOnly = 
       setFuelCard(data?.fuel_card ?? "");
       setTrainings((data?.trainings as Trainings) ?? {});
       setEquipment(Array.isArray(data?.equipment) ? (data.equipment as Item[]) : []);
+      const balance = (days?: number | null, since?: string | null): LeaveBalance => {
+        const text = days == null ? "" : String(days).replace(".", ",");
+        return { days: text, since: since ?? "", saved: text };
+      };
+      setCp(balance(data?.cp_days, data?.cp_since));
+      setRtt(balance(data?.rtt_days, data?.rtt_since));
     })();
   }, [open, technicianId]);
 
   const save = async () => {
     if (readOnly) return;
+    for (const [label, b] of [["CP", cp], ["RTT", rtt]] as const) {
+      if (b.days.trim() && parseDays(b.days) === null) return toast.error(`Nombre de ${label} invalide`);
+    }
+    // A changed balance starts counting planned leave from today; an untouched one keeps its date.
+    const since = (b: LeaveBalance) => (parseDays(b.days) === null ? null : b.days.trim() === b.saved.trim() && b.since ? b.since : todayISO());
     const { error } = await supabase.from("technician_profiles").upsert({
       technician_id: technicianId,
       phone: phone.trim() || null,
@@ -62,8 +89,12 @@ export function TechnicianProfileDialog({ technicianId, name, light, readOnly = 
       plate: plate.trim().toUpperCase() || null,
       last_ct: lastCt || null,
       fuel_card: fuelCard.trim() || null,
-      trainings: trainings as unknown as Json,
-      equipment: equipment.filter((e) => e.name.trim() || e.sn.trim()) as unknown as Json,
+      trainings: trainings as unknown as NonNullable<Json>,
+      equipment: equipment.filter((e) => e.name.trim() || e.sn.trim()) as unknown as NonNullable<Json>,
+      cp_days: parseDays(cp.days),
+      cp_since: since(cp),
+      rtt_days: parseDays(rtt.days),
+      rtt_since: since(rtt),
       updated_at: new Date().toISOString(),
     });
     if (error) return toast.error(error.message);
@@ -120,6 +151,26 @@ export function TechnicianProfileDialog({ technicianId, name, light, readOnly = 
                   <Label htmlFor="technician-gr-card">N° de carte GR</Label>
                   <Input id="technician-gr-card" value={fuelCard} onChange={(e) => setFuelCard(e.target.value)} placeholder="Numéro de carte carburant" />
                 </div>
+              </div>
+            )}
+            {!readOnly && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([["CP", "technician-cp-days", cp, setCp], ["RTT", "technician-rtt-days", rtt, setRtt]] as const).map(([type, id, b, setB]) => {
+                  const unchanged = b.days.trim() === b.saved.trim() && !!b.since;
+                  const planned = plannedLeaveDays(assignments, categories, technicianId, type, unchanged ? b.since : todayISO());
+                  const remaining = remainingLeaveDays(parseDays(b.days), planned);
+                  return (
+                    <div key={type} className="space-y-1">
+                      <Label htmlFor={id}>Nombre de {type}</Label>
+                      <Input id={id} inputMode="decimal" value={b.days} onChange={(e) => setB((v) => ({ ...v, days: e.target.value }))} placeholder="Jours" />
+                      <p className="text-xs text-muted-foreground" data-testid={`${id}-remaining`}>
+                        {remaining === undefined
+                          ? "Aucun solde renseigné"
+                          : <>Planifiés : {formatDays(planned)} j · Restant : <span className={remaining < 0 ? "font-semibold text-destructive" : "font-semibold text-foreground"}>{formatDays(remaining)} j</span></>}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-3">

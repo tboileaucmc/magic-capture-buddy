@@ -36,3 +36,4 @@
 <!-- LOVABLE:END -->
 - Invitation attendees: @cinemeccanica.fr only, enforced in the server schema for all roles.
 - Attachment contents live in mission_attachment_files; planning keeps {name,type,fileId,size} refs, loaded by ID when sending — keeps the shared row small.
+- Leave balances: store entered number + date; derive the remainder from planned leave, never decrement on save.

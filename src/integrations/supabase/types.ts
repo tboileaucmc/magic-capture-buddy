@@ -25,10 +25,11 @@ export type Database = {
           mission_id: string
           mission_start: string
           mission_title: string
-          recipients: Json
+          recipients: NonNullable<Json>
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -39,7 +40,7 @@ export type Database = {
           mission_id: string
           mission_start: string
           mission_title: string
-          recipients?: Json
+          recipients?: NonNullable<Json>
           status?: string
           user_id: string
         }
@@ -53,7 +54,7 @@ export type Database = {
           mission_id?: string
           mission_start?: string
           mission_title?: string
-          recipients?: Json
+          recipients?: NonNullable<Json>
           status?: string
           user_id?: string
         }
@@ -65,6 +66,7 @@ export type Database = {
           data: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -91,6 +93,7 @@ export type Database = {
           user_email: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           after?: Json | null
@@ -122,19 +125,20 @@ export type Database = {
       planning_state: {
         Row: {
           broadcast_list: string[]
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           broadcast_list?: string[]
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
         Update: {
           broadcast_list?: string[]
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -152,6 +156,7 @@ export type Database = {
           planning_table_bytes: number
           recurring_count: number
         }
+        ComputedFields: never
         Insert: {
           database_bytes: number
           day: string
@@ -179,40 +184,53 @@ export type Database = {
       technician_profiles: {
         Row: {
           btp_card: string | null
-          equipment: Json
+          cp_days: number | null
+          cp_since: string | null
+          equipment: NonNullable<Json>
           extension_3cx: string | null
           fuel_card: string | null
           last_ct: string | null
           phone: string | null
           plate: string | null
+          rtt_days: number | null
+          rtt_since: string | null
           technician_id: string
-          trainings: Json
+          trainings: NonNullable<Json>
           updated_at: string
           vehicle: string | null
         }
+        ComputedFields: never
         Insert: {
           btp_card?: string | null
-          equipment?: Json
+          cp_days?: number | null
+          cp_since?: string | null
+          equipment?: NonNullable<Json>
           extension_3cx?: string | null
           fuel_card?: string | null
           last_ct?: string | null
           phone?: string | null
           plate?: string | null
+          rtt_days?: number | null
+          rtt_since?: string | null
           technician_id: string
-          trainings?: Json
+          trainings?: NonNullable<Json>
           updated_at?: string
           vehicle?: string | null
         }
         Update: {
           btp_card?: string | null
-          equipment?: Json
+          cp_days?: number | null
+          cp_since?: string | null
+          equipment?: NonNullable<Json>
           extension_3cx?: string | null
           fuel_card?: string | null
           last_ct?: string | null
           phone?: string | null
           plate?: string | null
+          rtt_days?: number | null
+          rtt_since?: string | null
           technician_id?: string
-          trainings?: Json
+          trainings?: NonNullable<Json>
           updated_at?: string
           vehicle?: string | null
         }
@@ -224,6 +242,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -243,14 +262,14 @@ export type Database = {
     Functions: {
       admin_delete_user: { Args: { _target: string }; Returns: undefined }
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           role: string
           user_id: string
         }[]
       }
-      admin_planning_usage: { Args: never; Returns: Json }
+      admin_planning_usage: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_set_editor: {
         Args: { _can_edit: boolean; _target: string }
         Returns: undefined
@@ -260,7 +279,10 @@ export type Database = {
         Returns: undefined
       }
       can_edit: { Args: { _user_id: string }; Returns: boolean }
-      capture_planning_usage: { Args: never; Returns: undefined }
+      capture_planning_usage: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_technician_profile: {
         Args: { _technician_id: string }
         Returns: Json
@@ -281,8 +303,14 @@ export type Database = {
           before_mission: Json
         }[]
       }
-      read_planning_snapshot: { Args: never; Returns: Json }
-      read_planning_version: { Args: never; Returns: string }
+      read_planning_snapshot: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      read_planning_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       support_technician_ids: { Args: { _data: Json }; Returns: Json }
       write_planning_delta: {
         Args: { _next_version: string; _patch: Json; _previous_version: string }
