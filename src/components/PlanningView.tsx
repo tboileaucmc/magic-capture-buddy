@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Trash2, Calendar as CalIcon, Mail, MapPin, Link as LinkIcon, Paperclip, ChevronLeft, ChevronRight, ChevronDown, Shield, Tags, History, Star, CheckCircle2, Sun, Moon, Pencil, Video, Repeat, Copy, FileText, Users, Clock, Home, Hourglass } from "lucide-react";
+import { Plus, Trash2, Calendar as CalIcon, Mail, MapPin, Link as LinkIcon, Paperclip, ChevronLeft, ChevronRight, ChevronDown, Shield, Tags, History, Star, CheckCircle2, Sun, Moon, Pencil, Video, Repeat, Copy, FileText, Users, Clock, Home, Hourglass, Maximize2 } from "lucide-react";
 import { copyMission, duplicateWeek } from "@/lib/planning-duplicate";
 import { missionHours, endHalfAfterTimeChange, startHalfFromTime } from "@/lib/planning-hours";
 import { PLANNING_GROUPS, filterPlanningTechnicians, technicianSection, type PlanningGroup, type TechnicianGroup } from "@/lib/planning-regions";
@@ -330,6 +330,31 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
             <Button
               variant="outline"
               size="icon"
+              className="planning-landscape-button shrink-0 lg:hidden"
+              title="Vue paysage / plein écran"
+              aria-label="Vue paysage / plein écran"
+              onClick={async (event) => {
+                if (document.fullscreenElement) {
+                  await document.exitFullscreen().catch(() => undefined);
+                  return;
+                }
+                const surface = event.currentTarget.closest<HTMLElement>(".cmc-theme, .cmc-theme-light");
+                try {
+                  if (!surface?.requestFullscreen) throw new Error("Fullscreen unavailable");
+                  await surface.requestFullscreen();
+                  const orientation = screen.orientation as ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
+                  if (!orientation.lock) throw new Error("Orientation unavailable");
+                  await orientation.lock("landscape");
+                } catch {
+                  toast.info("Tournez votre téléphone en paysage et activez la rotation automatique si nécessaire.");
+                }
+              }}
+            >
+              <Maximize2 />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
               onClick={onToggleTheme}
               title={light ? "Passer en mode foncé" : "Passer en mode clair"}
               aria-label={light ? "Passer en mode foncé" : "Passer en mode clair"}
@@ -375,7 +400,7 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
         </div>
 
         <div className="planning-grid min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain rounded-lg border bg-card" role="region" aria-label="Calendrier des techniciens" tabIndex={0}>
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full border-collapse text-sm" data-view={viewMode}>
             <thead className="sticky top-0 z-20">
               <tr className="bg-muted/50">
                 <th className="sticky left-0 z-30 min-w-[160px] border-b border-r bg-muted/50 p-2 text-left">
@@ -472,21 +497,22 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
                           key={`${dateISO}-${h}`}
                           colSpan={merged ? 2 : undefined}
                           className={cn(
-                            "cursor-pointer border-b border-r p-1 align-top transition hover:bg-accent/40",
+                            "planning-slot h-[70px] cursor-pointer border-b border-r p-1 align-top transition hover:bg-accent/40",
+                            dayCount > 7 ? "min-w-16" : "min-w-[72px]",
                             dayClass(d),
                           )}
-                          style={{ minWidth: dayCount > 7 ? 64 : 72, height: 70, backgroundColor: singleCat?.color ? `${singleCat.color}22` : undefined }}
+                          style={{ backgroundColor: singleCat?.color ? `${singleCat.color}22` : undefined }}
                           onClick={() => canEditTech(t.id) && setEditing({ technicianId: t.id, dateISO, half: h })}
                         >
                           {list.length > 0 ? (
-                            <div className="flex min-h-[61px] flex-col gap-1">
+                            <div className="planning-mission-stack flex min-h-[61px] flex-col gap-1">
                               {list.map((a) => {
                                 const cat = categoryById(a.categoryId);
                                 const isFirst = (a.recurrence === "weekly" || a.dateISO === dateISO) && (merged || a.half === h);
                                 return (
                                   <div
                                     key={a.id}
-                                    className="flex min-h-[56px] min-w-0 flex-col rounded-sm border border-border/40 p-0.5"
+                                    className="planning-mission flex min-h-[56px] min-w-0 flex-col rounded-sm border border-border/40 p-0.5"
                                     style={{ backgroundColor: cat?.color ? `${cat.color}22` : undefined }}
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -538,7 +564,7 @@ export function PlanningView({ light, onToggleTheme }: { light: boolean; onToggl
                               )}
                             </div>
                           ) : (
-                            <div className="flex min-h-[61px] items-center justify-center text-muted-foreground/40">
+                            <div className="planning-empty-slot flex min-h-[61px] items-center justify-center text-muted-foreground/40">
                               <Plus className="size-4" />
                             </div>
                           )}
