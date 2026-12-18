@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Toaster } from "@/components/ui/sonner";
 import logoAsset from "@/assets/logo-cmc.png.asset.json";
 import { isPlanningSignupEmail } from "@/lib/planning-signup";
-import { evaluatePlanningPassword, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MIN_PASSWORD_ENTROPY } from "@/lib/planning-password";
+import { evaluatePlanningPassword, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, PASSWORD_ENTROPY_GAUGE_MAX } from "@/lib/planning-password";
 import { Progress } from "@/components/ui/progress";
 import { checkSessionLifetime, registerSessionLifetime } from "@/lib/session-lifetime.browser";
 
@@ -65,7 +65,7 @@ function AuthPage() {
       return;
     }
     if (mode === "signup" && !evaluatePlanningPassword(password, email).accepted) {
-      toast.error("Utilisez 8 caractères minimum, avec une majuscule, un chiffre et un caractère spécial, sans mot de passe trop courant.");
+      toast.error("Utilisez 8 caractères minimum, avec une majuscule, un chiffre et un caractère spécial.");
       return;
     }
     setBusy(true);
@@ -116,12 +116,12 @@ function AuthPage() {
             <div id="password-strength" className="space-y-2 py-1 text-xs" aria-live="polite">
               <div className="flex flex-wrap justify-between gap-1">
                 <span className={password && !strength.accepted ? "text-destructive" : "text-muted-foreground"}>
-                  Sécurité : {!password ? "à évaluer" : strength.accepted ? "forte" : strength.score >= 3 ? "à renforcer" : "faible"}
+                  Critères : {!password ? "à évaluer" : strength.accepted ? "respectés" : "non respectés"}
                 </span>
                 <span className="text-muted-foreground">Entropie estimée : {Math.floor(strength.entropyBits)} bits</span>
               </div>
-              <Progress aria-label="Robustesse du mot de passe" value={password ? Math.min(100, strength.entropyBits / MIN_PASSWORD_ENTROPY * 100) : 0} />
-              <p className="text-muted-foreground">8 à 128 caractères, avec au moins une majuscule, un chiffre et un caractère spécial. Les mots de passe trop courants sont refusés.</p>
+              <Progress aria-label="Robustesse du mot de passe" value={password ? Math.min(100, strength.entropyBits / PASSWORD_ENTROPY_GAUGE_MAX * 100) : 0} />
+              <p className="text-muted-foreground">8 à 128 caractères, avec au moins une majuscule, un chiffre et un caractère spécial.</p>
             </div>
           )}
           {mode === "login" && (
