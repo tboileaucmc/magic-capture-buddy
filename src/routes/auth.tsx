@@ -65,7 +65,7 @@ function AuthPage() {
       return;
     }
     if (mode === "signup" && !evaluatePlanningPassword(password, email).accepted) {
-      toast.error("Choisissez un mot de passe d’au moins 12 caractères avec une sécurité forte (50 bits estimés minimum).");
+      toast.error("Utilisez 8 caractères minimum, avec une majuscule, un chiffre et un caractère spécial, sans mot de passe trop courant.");
       return;
     }
     setBusy(true);
@@ -121,7 +121,7 @@ function AuthPage() {
                 <span className="text-muted-foreground">Entropie estimée : {Math.floor(strength.entropyBits)} bits</span>
               </div>
               <Progress aria-label="Robustesse du mot de passe" value={password ? Math.min(100, strength.entropyBits / MIN_PASSWORD_ENTROPY * 100) : 0} />
-              <p className="text-muted-foreground">12 à 128 caractères et au moins 50 bits estimés. Une longue phrase de mots sans lien est acceptée.</p>
+              <p className="text-muted-foreground">8 à 128 caractères, avec au moins une majuscule, un chiffre et un caractère spécial. Les mots de passe trop courants sont refusés.</p>
             </div>
           )}
           {mode === "login" && (

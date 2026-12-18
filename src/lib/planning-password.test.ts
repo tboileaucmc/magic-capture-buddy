@@ -8,16 +8,18 @@ describe("strong passwords for new planning accounts", () => {
       assert.equal(evaluatePlanningPassword(password).accepted, false);
     }
   });
-  it("requires at least 12 characters", () => {
-    assert.equal(evaluatePlanningPassword("K9!vQ2#rZ7@").accepted, false);
+  it("requires at least 8 characters", () => {
+    assert.equal(evaluatePlanningPassword("K9!vQ2#").accepted, false);
   });
-  it("accepts a strong random password with at least 50 estimated bits", () => {
-    const result = evaluatePlanningPassword("K9!vQ2#rZ7@tM4$xW8%p");
+  it("accepts a non-common 8-character password with every required character class", () => {
+    const result = evaluatePlanningPassword("K9!vQ2#r");
     assert.equal(result.accepted, true);
-    assert.ok(result.entropyBits >= 50);
+    assert.ok(result.entropyBits >= 25);
   });
-  it("accepts a long passphrase without imposing character classes", () => {
-    assert.equal(evaluatePlanningPassword("velours cyclone cactus satellite moisson").accepted, true);
+  it("requires an uppercase letter, a number and a special character", () => {
+    assert.equal(evaluatePlanningPassword("k9!vq2#r").accepted, false);
+    assert.equal(evaluatePlanningPassword("K!vQ#rZ@").accepted, false);
+    assert.equal(evaluatePlanningPassword("K9vQ2rZ7").accepted, false);
   });
   it("discounts company and email-related words", () => {
     assert.equal(evaluatePlanningPassword("Cinemeccanica2026!", "thomas@cinemeccanica.fr").accepted, false);
